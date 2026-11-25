@@ -67,7 +67,7 @@
     const list = vehicles.slice().sort((a, b) => titulo(a).localeCompare(titulo(b), 'es'));
     const body = list.map((v, i) => [
       i + 1, titulo(v), String(v.anio || ''), (Number(v.km) > 0 ? nf.format(v.km) : '0') + ' km',
-      v.color || '—', [v.etiqueta, v.extra].filter(Boolean).join(' · ') || '—', precio(v)
+      v.color || '—', precio(v)
     ]);
 
     function header() {
@@ -90,7 +90,7 @@
     }
 
     doc.autoTable({
-      head: [['N°', 'Vehículo', 'Año', 'Kilometraje', 'Color', 'Detalle', 'Precio de lista']],
+      head: [['N°', 'Vehículo', 'Año', 'Kilometraje', 'Color', 'Precio de lista']],
       body,
       startY: 66,
       margin: { top: 44, left: M, right: M, bottom: 18 },
@@ -99,9 +99,10 @@
       headStyles: { fillColor: BLACK, textColor: 255, fontStyle: 'bold', halign: 'center' },
       alternateRowStyles: { fillColor: GREY },
       columnStyles: {
-        0: { halign: 'center', cellWidth: 11 }, 1: { fontStyle: 'bold' },
-        2: { halign: 'center', cellWidth: 14 }, 3: { halign: 'right', cellWidth: 26 },
-        6: { halign: 'right', fontStyle: 'bold', cellWidth: 30 }
+        0: { halign: 'center', cellWidth: 11 }, 1: { fontStyle: 'bold', cellWidth: 'auto' },
+        2: { halign: 'center', cellWidth: 16 }, 3: { halign: 'right', cellWidth: 28 },
+        4: { cellWidth: 32 },
+        5: { halign: 'right', fontStyle: 'bold', cellWidth: 34 }
       },
       didDrawPage: data => {
         header();
