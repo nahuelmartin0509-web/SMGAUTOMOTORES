@@ -1,6 +1,8 @@
 /* SMG Automotores · Catálogo público en vivo.
-   Lee la colección pública `catalogo` de Firestore (espejo de `vehiculos` sin datos internos) con onSnapshot.
-   Si Firebase no responde o la colección está vacía, queda el catálogo estático del HTML como respaldo. */
+   - Lee la colección pública `catalogo` (documentos LIVIANOS: datos + portada en miniatura) con onSnapshot.
+   - Caché persistente de Firestore (IndexedDB): las visitas siguientes pintan al instante y solo bajan los cambios.
+   - Las galerías (`galeria/{id}`) se piden bajo demanda, cuando la tarjeta está por verse.
+   - Mientras carga se muestran tarjetas "esqueleto" (nunca un catálogo viejo). Si Firebase falla, mensaje con WhatsApp. */
 (function () {
   'use strict';
   const cfg = window.SMG_FIREBASE_CONFIG, wrap = document.getElementById('cars');
@@ -14,24 +16,19 @@
   const ICO_GNC = '<svg viewBox="0 0 24 24"><path d="M12 3c3 4 6 6.5 6 11a6 6 0 01-12 0c0-2 1-3.5 2-5 .5 1.5 1.5 2 2 2 0-3 0-5 2-8z"/></svg>';
   const ICO_OK = '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>';
 
-  function card(c) {
-    const reservado = c.estado === 'senado';
-    const titulo = esc(c.titulo || '');
+  const slide = (src, alt, lazy) => `<img src="${esc(src)}" alt="${alt}" ${lazy ? 'loading="lazy"' : ''} decoding="async" draggable="false">`;
+
+  function card(c, idx) {
+    const reservado = c.estado === 'senado', titulo = esc(c.titulo || '');
     const tag = reservado ? '<span class="tag tag--res">Reservado / Señado</span>'
       : (c.etiqueta ? `<span class="tag">${esc(c.etiqueta)}</span>` : '');
     const km = Number(c.km) > 0 ? nf.format(c.km) + ' km' : '0 km';
     const extra = c.extra ? `<li>${/gnc/i.test(c.extra) ? ICO_GNC : ICO_OK}${esc(c.extra)}</li>` : '';
     const msg = encodeURIComponent('Hola SMG Automotores, quiero consultar por el ' + (c.titulo || ''));
-    const imgs = (Array.isArray(c.imagenes) && c.imagenes.length ? c.imagenes : [c.foto || 'LOGO.png']).slice(0, 8);
-    const multi = imgs.length > 1;
-    const slides = imgs.map((s, i) => `<img src="${esc(s)}" alt="${titulo}${multi ? ' - foto ' + (i + 1) : ''}" ${i ? 'loading="lazy"' : ''} draggable="false">`).join('');
-    const nav = multi
-      ? `<button type="button" class="car__nav car__nav--prev" aria-label="Foto anterior">&#10094;</button><button type="button" class="car__nav car__nav--next" aria-label="Foto siguiente">&#10095;</button>
-          <div class="car__dots">${imgs.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : '';
-    return `<article class="car reveal${reservado ? ' car--res' : ''}" data-cat="${esc(c.categoria || 'sedan')}">
-        <div class="car__img${multi ? ' has-gallery' : ''}">
-          ${multi ? `<div class="car__track">${slides}</div>` : slides}
-          ${nav}
+    const n = Math.min(8, Number(c.nfotos) || (Array.isArray(c.imagenes) ? c.imagenes.length : 0) || 0);
+    return `<article class="car reveal${reservado ? ' car--res' : ''}" data-cat="${esc(c.categoria || 'sedan')}" data-id="${esc(c.id)}" data-n="${n}">
+        <div class="car__img">
+          <div class="car__media">${slide(c.foto || 'LOGO.png', titulo, idx > 2)}</div>
           ${tag}
           <span class="year">${esc(c.anio)}</span>
         </div>
@@ -44,7 +41,7 @@
       </article>`;
   }
 
-  /* ---------- Carrusel de fotos (delegado: funciona aunque las tarjetas se re-rendericen) ---------- */
+  /* ---------- Carrusel (delegado) ---------- */
   function go(box, to) {
     const n = box.querySelectorAll('.car__track img').length; if (n < 2) return;
     const i = (to + n) % n; box.dataset.i = i;
@@ -62,33 +59,89 @@
     tb = e.target.closest('.has-gallery'); if (!tb) return;
     tx = e.touches[0].clientX; ty = e.touches[0].clientY; moved = false;
   }, { passive: true });
-  wrap.addEventListener('touchmove', e => {
-    if (!tb) return;
-    if (Math.abs(e.touches[0].clientX - tx) > 10) moved = true;
-  }, { passive: true });
+  wrap.addEventListener('touchmove', e => { if (tb && Math.abs(e.touches[0].clientX - tx) > 10) moved = true; }, { passive: true });
   wrap.addEventListener('touchend', e => {
     if (!tb) return;
     const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      e.stopPropagation();
-      go(tb, (+tb.dataset.i || 0) + (dx < 0 ? 1 : -1));
-    }
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) { e.stopPropagation(); go(tb, (+tb.dataset.i || 0) + (dx < 0 ? 1 : -1)); }
     tb = null;
   });
-  // un deslizamiento no debe disparar un clic en la tarjeta
   wrap.addEventListener('click', e => { if (moved && e.target.closest('.has-gallery')) { e.stopPropagation(); e.preventDefault(); } moved = false; }, true);
 
-  (async function () {
+  /** Convierte la foto única en carrusel cuando llegó la galería. La portada (miniatura) queda como primera diapositiva. */
+  function upgrade(art, imgs) {
+    const box = art.querySelector('.car__img'); if (!box || box.classList.contains('has-gallery')) return;
+    const media = box.querySelector('.car__media'), first = media.querySelector('img');
+    if (!media || !first || imgs.length < 2) return;
+    const alt = first.getAttribute('alt') || '';
+    media.innerHTML = '<div class="car__track">' + slide(first.getAttribute('src'), alt, false)
+      + imgs.slice(1, 8).map(s => slide(s, alt, true)).join('') + '</div>';
+    box.classList.add('has-gallery'); box.dataset.i = '0';
+    const n = media.querySelectorAll('img').length;
+    media.insertAdjacentHTML('afterend',
+      '<button type="button" class="car__nav car__nav--prev" aria-label="Foto anterior">&#10094;</button><button type="button" class="car__nav car__nav--next" aria-label="Foto siguiente">&#10095;</button>'
+      + '<div class="car__dots">' + Array.from({ length: n }, (_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('') + '</div>');
+  }
+
+  /* ---------- Estados de la lista ---------- */
+  let lastSig = '', rendered = false, io = null, galFetch = null;
+  const galCache = new Map();
+
+  function showError() {
+    if (rendered) return;
+    document.body.classList.remove('cat-loading');
+    wrap.innerHTML = `<div class="cat-error"><b>No pudimos cargar el catálogo en este momento.</b>
+      <p>Probá de nuevo o consultanos directamente por WhatsApp.</p>
+      <button type="button" class="btn btn--red btn--sm" id="catRetry">Reintentar</button>
+      <a class="btn btn--outline btn--sm" href="https://wa.me/5493815847982" target="_blank" rel="noopener">WhatsApp</a></div>`;
+    const r = document.getElementById('catRetry'); if (r) r.addEventListener('click', () => location.reload());
+  }
+
+  function observeGalleries() {
+    if (io) io.disconnect();
+    if (!('IntersectionObserver' in window)) return;
+    io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target); loadGallery(e.target);
+    }), { rootMargin: '300px 0px' });
+    wrap.querySelectorAll('.car[data-n]').forEach(a => { if ((+a.dataset.n || 0) > 1) io.observe(a); });
+  }
+  async function loadGallery(art) {
+    const id = art.dataset.id; if (!id || !galFetch) return;
     try {
-      const [{ initializeApp }, { getFirestore, collection, onSnapshot }] =
-        await Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-firestore.js')]);
-      const db = getFirestore(initializeApp(cfg));
-      onSnapshot(collection(db, 'catalogo'), snap => {
-        if (snap.empty) return; // sin datos todavía: se mantiene el catálogo estático
-        const list = snap.docs.map(d => d.data()).sort((a, b) => (a.orden || 0) - (b.orden || 0));
-        wrap.innerHTML = list.map(card).join('');
-        if (window.SMGCatalog) window.SMGCatalog.refresh();
-      }, err => console.warn('Catálogo en vivo no disponible, se usa el catálogo estático.', err));
-    } catch (e) { console.warn('Firebase no pudo cargarse; se usa el catálogo estático.', e); }
+      if (!galCache.has(id)) galCache.set(id, galFetch(id));
+      const imgs = await galCache.get(id);
+      if (imgs && imgs.length > 1 && art.isConnected) upgrade(art, imgs);
+    } catch (e) { galCache.delete(id); /* sin galería: queda la portada */ }
+  }
+
+  function render(list) {
+    const sig = JSON.stringify(list.map(c => [c.id, c.estado, c.foto && c.foto.length, c.nfotos, c.titulo, c.anio, c.km, c.etiqueta, c.extra, c.categoria, c.orden]));
+    if (sig === lastSig && rendered) return;
+    lastSig = sig; rendered = true;
+    wrap.innerHTML = list.map(card).join('');
+    document.body.classList.remove('cat-loading');
+    if (window.SMGCatalog) window.SMGCatalog.refresh();
+    observeGalleries();
+    // compatibilidad: documentos viejos con la galería embebida
+    list.forEach(c => { if (Array.isArray(c.imagenes) && c.imagenes.length > 1) { const a = wrap.querySelector('.car[data-id="' + c.id + '"]'); if (a) upgrade(a, c.imagenes); } });
+  }
+
+  (async function () {
+    const timer = setTimeout(showError, 12000);
+    try {
+      const [{ initializeApp }, fs] = await Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-firestore.js')]);
+      const app = initializeApp(cfg);
+      let db;
+      try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+      catch (e) { db = fs.getFirestore(app); }
+      galFetch = async id => { const s = await fs.getDoc(fs.doc(db, 'galeria', id)); return s.exists() ? s.data().imagenes : null; };
+      fs.onSnapshot(fs.collection(db, 'catalogo'), snap => {
+        if (snap.empty && snap.metadata.fromCache) return; // caché vacía: esperar al servidor
+        clearTimeout(timer);
+        const list = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+        render(list);
+      }, err => { console.warn('Catálogo en vivo no disponible.', err); clearTimeout(timer); showError(); });
+    } catch (e) { console.warn('Firebase no pudo cargarse.', e); clearTimeout(timer); showError(); }
   })();
 })();

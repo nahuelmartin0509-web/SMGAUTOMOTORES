@@ -36,7 +36,7 @@
       estado: 'disponible', origen: 'propio', consignante: '', fechaIngreso: isoDate(new Date()), fechaVenta: '',
       listaARS: 0, listaUSD: 0, minARS: 0, minUSD: 0, gastosARS: 0, gastosUSD: 0,
       costoARS: 0, costoUSD: 0, precioVentaUSD: 0,
-      categoria: 'sedan', foto: '', imagenes: [], etiqueta: '', extra: '', orden: 0,
+      categoria: 'sedan', foto: '', nfotos: 0, etiqueta: '', extra: '', orden: 0,
       docs: { titulo: false, cedula: false, f08: false, f12: false, informe: false, informeMulta: false, duplicado: false, manuales: false },
       gastosItems: [], archivos: {},
       deudaPatentes: { monto: 0, paga: 'agencia' },
@@ -57,13 +57,13 @@
     return [v.marca, v.modelo, v.version].filter(Boolean).join(' ').toUpperCase()
       .replace(/(\d)I\b/g, '$1i').replace(/(\d)X(\d)/g, '$1x$2');
   }
-  /** Espejo público: SOLO datos aptos para la web. null = no se publica. */
+  /** Espejo público LIVIANO: SOLO datos aptos para la web, con la portada en miniatura (o ruta). null = no se publica.
+   *  La galería completa va aparte en `galeria/{id}` y se carga bajo demanda, para que el listado pese pocos KB. */
   function toPublic(v) {
     if (PUBLIC_STATES.indexOf(v.estado) < 0) return null;
-    const imagenes = Array.isArray(v.imagenes) && v.imagenes.length ? v.imagenes : (v.foto ? [v.foto] : []);
     return {
       marca: v.marca || '', titulo: publicTitle(v), categoria: v.categoria || 'sedan',
-      anio: v.anio || '', km: v.km || 0, foto: imagenes[0] || '', imagenes: imagenes, etiqueta: v.etiqueta || '', extra: v.extra || '',
+      anio: v.anio || '', km: v.km || 0, foto: v.foto || '', nfotos: v.nfotos || 0, etiqueta: v.etiqueta || '', extra: v.extra || '',
       estado: v.estado, orden: v.orden || 0
     };
   }
@@ -104,7 +104,11 @@
         const [app, auth, fs] = await Promise.all([
           import(FB_BASE + 'firebase-app.js'), import(FB_BASE + 'firebase-auth.js'), import(FB_BASE + 'firebase-firestore.js')]);
         const a = app.initializeApp(global.SMG_FIREBASE_CONFIG);
-        return { auth, fs, authI: auth.getAuth(a), db: fs.getFirestore(a) };
+        // Caché persistente (IndexedDB): las aperturas siguientes muestran los datos al instante y solo se bajan los cambios.
+        let db;
+        try { db = fs.initializeFirestore(a, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+        catch (e) { db = fs.getFirestore(a); }
+        return { auth, fs, authI: auth.getAuth(a), db };
       })();
     }
     return fbPromise;
@@ -233,14 +237,30 @@
       if (isNew) { rec.orden = -Math.floor(Date.now() / 1000); rec.creadoEn = Date.now(); } // nuevos primero en la web
       const costs = {};
       COST_FIELDS.forEach(k => { if (k in rec) { costs[k] = rec[k]; delete rec[k]; } });
+      // Galería: array = reemplazar; undefined = no tocar. Las fotos viven en `fotos/{id}` (staff) y `galeria/{id}` (público),
+      // NUNCA dentro de `vehiculos` ni `catalogo`, para que el CRM y la web carguen livianos.
+      const gal = Array.isArray(rec.imagenes) ? rec.imagenes.slice() : null;
+      delete rec.imagenes;
+      if (gal) { rec.nfotos = gal.length; if (!rec.foto) rec.foto = gal[0] || ''; }
       const { id, ...data } = rec; data.actualizado = Date.now();
       const batch = fs.writeBatch(db);
       batch.set(ref, data);
       if (st.role === 'admin' && Object.keys(costs).length) batch.set(fs.doc(db, 'costos', ref.id), costs);
+      const fref = fs.doc(db, 'fotos', ref.id), gref = fs.doc(db, 'galeria', ref.id);
+      if (gal) { if (gal.length) batch.set(fref, { imagenes: gal }); else batch.delete(fref); }
       const pub = toPublic(rec), cref = fs.doc(db, 'catalogo', ref.id);
-      if (pub) batch.set(cref, pub); else batch.delete(cref);
+      if (pub) {
+        batch.set(cref, pub);
+        if (gal) { if (gal.length > 1) batch.set(gref, { imagenes: gal }); else batch.delete(gref); }
+      } else { batch.delete(cref); batch.delete(gref); }
       await batch.commit();
       return Object.assign({}, rec, costs);
+    },
+    /** Galería completa de un vehículo (se pide solo al abrir la ficha). null si no existe. */
+    async getFotos(vehicleId) {
+      const { fs, db } = await getFb();
+      const s = await fs.getDoc(fs.doc(db, 'fotos', vehicleId));
+      return s.exists() && Array.isArray(s.data().imagenes) ? s.data().imagenes : null;
     },
     async remove(col, id) {
       const { fs, db } = await getFb();
@@ -248,6 +268,8 @@
       const batch = fs.writeBatch(db);
       batch.delete(fs.doc(db, 'vehiculos', id));
       batch.delete(fs.doc(db, 'catalogo', id));
+      batch.delete(fs.doc(db, 'fotos', id));
+      batch.delete(fs.doc(db, 'galeria', id));
       ['titulo', 'informe', 'informeMulta'].forEach(t => batch.delete(fs.doc(db, 'archivos', id + '__' + t)));
       if (st.role === 'admin') batch.delete(fs.doc(db, 'costos', id));
       await batch.commit();
@@ -294,6 +316,31 @@
       const snap = await fs.getDocs(fs.collection(db, 'catalogo'));
       snap.docs.forEach(d => { if (!keep[d.id]) batch.delete(d.ref); });
       await batch.commit();
+    },
+    /** Migración única (solo Administrador): saca las fotos embebidas de `vehiculos`/`catalogo` y las pasa a `fotos`/`galeria`,
+     *  dejando una portada en miniatura. makeThumb(dataURL) -> Promise<miniatura>. Seguro de repetir. */
+    async migrateFotos(makeThumb, progress) {
+      const { fs, db } = await getFb();
+      const HEAVY = 120000; // una `foto` de más de ~90 KB es una imagen completa de la primera versión (sin galería)
+      const todo = st.raw.vehicles.map(v => {
+        const gal = Array.isArray(v.imagenes) && v.imagenes.length ? v.imagenes.slice()
+          : (typeof v.foto === 'string' && v.foto.indexOf('data:') === 0 && v.foto.length > HEAVY ? [v.foto] : null);
+        return gal ? { v, gal } : null;
+      }).filter(Boolean);
+      let n = 0;
+      for (const { v, gal } of todo) {
+        const foto = await makeThumb(gal[0]);
+        const b = fs.writeBatch(db), id = v.id;
+        b.set(fs.doc(db, 'fotos', id), { imagenes: gal });
+        b.update(fs.doc(db, 'vehiculos', id), { imagenes: fs.deleteField(), foto: foto, nfotos: gal.length });
+        const pub = toPublic(Object.assign(normalizeVehicle(v), { foto: foto, nfotos: gal.length }));
+        const cref = fs.doc(db, 'catalogo', id), gref = fs.doc(db, 'galeria', id);
+        if (pub) { b.set(cref, pub); if (gal.length > 1) b.set(gref, { imagenes: gal }); else b.delete(gref); }
+        else { b.delete(cref); b.delete(gref); }
+        await b.commit();
+        n++; if (progress) progress(n, todo.length);
+      }
+      return n;
     },
     newVehicle() { return blankVehicle(); },
     get backend() { return 'Firebase Firestore'; },

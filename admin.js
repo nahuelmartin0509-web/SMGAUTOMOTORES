@@ -146,8 +146,10 @@
     const isNew = !id;
     const v = isNew ? Db.newVehicle() : clone(vById(id));
     if (!v) return;
-    // Retrocompatibilidad: autos viejos con una sola `foto` pasan a ser una galería de 1 imagen
-    const imgs = Array.isArray(v.imagenes) && v.imagenes.length ? v.imagenes.slice() : (v.foto ? [v.foto] : []);
+    // Fotos: los autos nuevos guardan la galería en `fotos/{id}` (se pide al abrir la ficha). Los viejos aún pueden traerla embebida.
+    const legacyImgs = Array.isArray(v.imagenes) && v.imagenes.length;
+    const imgs = legacyImgs ? v.imagenes.slice() : (v.foto ? [v.foto] : []);
+    const needFotos = !isNew && !legacyImgs && num(v.nfotos) > 0;
     // Gastos por unidad: filas {concepto, detalle, valor, moneda}. Si el auto solo tenía los totales viejos, se migran a una fila.
     let gastos = Array.isArray(v.gastosItems) ? clone(v.gastosItems) : [];
     if (!gastos.length) {
@@ -157,7 +159,7 @@
     // Comprobantes adjuntos (solo metadatos; el contenido está en la colección `archivos` y se pide al abrirlo)
     const files = {};
     DOC_FILES.forEach(k => { if (v.archivos && v.archivos[k]) files[k] = Object.assign({}, v.archivos[k]); });
-    S.drawer = { isNew, base: v, imgs, busy: false, gastos, files, removed: [] };
+    S.drawer = { isNew, base: v, imgs, busy: needFotos, fotosFailed: false, gastos, files, removed: [] };
     $('#drEyebrow').textContent = isNew ? 'Nuevo ingreso' : 'Ficha 360°';
     $('#drTitle').textContent = isNew ? 'Alta de vehículo' : `${label(v)} · ${v.dominio || 'sin dominio'}`;
     $('#drDelete').hidden = isNew || !isAdmin();
@@ -167,6 +169,18 @@
     $('#scrim').hidden = false;
     $('#drawer').classList.add('open'); $('#drawer').setAttribute('aria-hidden', 'false');
     updateProfit(); toggleConsig(); renderThumbs(); renderGastos(); renderDocFiles();
+    if (needFotos) loadFotos(S.drawer);
+  }
+  /** Trae la galería completa del vehículo (documento aparte). Si falla, NO se tocan las fotos al guardar. */
+  async function loadFotos(d) {
+    try {
+      const g = await Db.getFotos(d.base.id);
+      if (S.drawer !== d) return;
+      if (g && g.length) d.imgs = g;
+      else if (num(d.base.nfotos) > 1) d.fotosFailed = true;
+    } catch (err) { console.error(err); if (S.drawer === d) { d.fotosFailed = true; toast('No se pudieron cargar las fotos de este vehículo.'); } }
+    if (S.drawer !== d) return;
+    d.busy = false; renderThumbs();
   }
   function closeDrawer() {
     $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true');
@@ -259,10 +273,12 @@
         ${i === 0 ? '<span class="thumb__cover">Portada</span>' : '<button type="button" class="thumb__make" data-act="cover" title="Usar como portada">Hacer portada</button>'}
         <button type="button" class="thumb__x" data-act="del" aria-label="Eliminar foto" title="Eliminar">×</button>
       </div>`).join('');
-    $('#fotoNote').textContent = imgs.length
+    $('#fotoNote').textContent = S.drawer.busy && !imgs.length ? 'Cargando fotos…'
+      : S.drawer.fotosFailed ? 'No se pudo cargar la galería: las fotos no se modificarán al guardar.'
+      : imgs.length
       ? `${imgs.length} de ${MAX_FOTOS} fotos. La primera es la portada en la web. Se guardan al presionar "Guardar cambios".`
       : 'Sin fotos: en la web se mostrará el logo.';
-    $('#fotoPick').disabled = imgs.length >= MAX_FOTOS || S.drawer.busy;
+    $('#fotoPick').disabled = imgs.length >= MAX_FOTOS || S.drawer.busy || S.drawer.fotosFailed;
   }
   /** Redimensiona a máx. 1000 px de ancho y comprime a JPEG (calidad inicial 0.75); si pesa de más, baja calidad y luego tamaño. */
   function resizeImage(file, maxW = MAX_W, budget = FOTO_BUDGET) {
@@ -393,6 +409,44 @@
     renderDocFiles();
   }
 
+  /** Miniatura de portada (720 px, ~40-60 KB) para el listado del CRM y el catálogo público. Las rutas de archivo no se tocan. */
+  const THUMB_BUDGET = 70000;
+  function makeThumb(src) {
+    return new Promise(resolve => {
+      if (!src || src.indexOf('data:') !== 0 || src.length <= THUMB_BUDGET) { resolve(src || ''); return; }
+      const img = new Image();
+      img.onload = () => {
+        let w = Math.min(img.width, 720), q = 0.72, out = src;
+        for (let n = 0; n < 10; n++) {
+          const c = document.createElement('canvas');
+          c.width = Math.round(w); c.height = Math.round(img.height * (w / img.width));
+          const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', q);
+          if (out.length <= THUMB_BUDGET) break;
+          if (q > 0.5) q -= 0.07; else w *= 0.85;
+        }
+        resolve(out);
+      };
+      img.onerror = () => resolve(src);
+      img.src = src;
+    });
+  }
+  /** Migración única de fotos (solo Administrador): sacarlas de los documentos principales para que todo cargue liviano. */
+  async function runPhotoMigration(auto) {
+    if (!isAdmin()) return;
+    try {
+      const n = await Db.migrateFotos(makeThumb, (i, t) => toast(`Optimizando fotos del catálogo ${i}/${t}… no cierres esta pestaña.`, true));
+      if (auto) await Db.saveSettings({ fotosV2: true });
+      if (n) toast(`Listo: ${n} vehículos optimizados. El catálogo y el CRM ahora cargan mucho más rápido.`, true);
+      return n;
+    } catch (err) {
+      console.error(err);
+      toast('No se pudo optimizar las fotos (' + (err.code || err.message) + '). Revisá que las reglas nuevas estén publicadas.');
+      throw err;
+    }
+  }
+
   async function saveVehicle(e) {
     e.preventDefault();
     if (!S.drawer) return;
@@ -403,11 +457,18 @@
     if (out.dominio && S.vehicles.some(v => v.id !== out.id && (v.dominio || '').replace(/\s/g, '') === out.dominio.replace(/\s/g, ''))) { toast('Ya existe un vehículo con ese dominio.'); return; }
     if (out.estado === 'vendido' && !out.fechaVenta) out.fechaVenta = isoDate(new Date());
     if (out.estado !== 'vendido') out.fechaVenta = '';
-    if (S.drawer.busy) { toast('Esperá: se están comprimiendo las fotos.'); return; }
-    out.imagenes = S.drawer.imgs.slice();
-    out.foto = out.imagenes[0] || ''; // la portada se mantiene también en el campo anterior `foto`
-    if (JSON.stringify(out.imagenes).length > 900000) { toast('Las fotos pesan demasiado para guardarse. Quitá alguna.'); return; }
-    const wasNew = S.drawer.isNew, d = S.drawer;
+    if (S.drawer.busy) { toast('Esperá: se están cargando o comprimiendo las fotos.'); return; }
+    const d = S.drawer;
+    if (d.fotosFailed) {
+      delete out.imagenes; // galería sin cargar: no se toca lo que ya está guardado
+    } else {
+      const imgs = d.imgs.slice();
+      if (JSON.stringify(imgs).length > 900000) { toast('Las fotos pesan demasiado para guardarse. Quitá alguna.'); return; }
+      out.imagenes = imgs;                          // la galería completa va a `fotos/{id}` (y `galeria/{id}` si se publica)
+      out.foto = await makeThumb(imgs[0] || '');   // en el documento del auto queda solo la portada en miniatura
+      out.nfotos = imgs.length;
+    }
+    const wasNew = d.isNew;
     // Gastos por unidad: se guardan las filas y los totales (gastosARS / gastosUSD) dentro del documento del vehículo
     const items = d.gastos.map(g => ({ concepto: String(g.concepto || '').trim(), detalle: String(g.detalle || '').trim(), valor: num(g.valor), moneda: g.moneda === 'USD' ? 'USD' : 'ARS' }))
       .filter(g => g.concepto || g.valor);
@@ -758,7 +819,7 @@ settings             tc (tipo de cambio ARS/USD)
     $('#rolePill').textContent = session.role === 'admin' ? 'Administrador' : 'Vendedor / Gestoría';
     $('#tcInput').readOnly = session.role !== 'admin';
     setView('inventory');
-    load();
+    load().then(() => { if (isAdmin() && !S.settings.fotosV2) runPhotoMigration(true).catch(() => { }); });
   }
   function resetUI() {
     S.user = null; S.vehicles = []; S.reservations = []; S.receivables = [];
@@ -912,7 +973,7 @@ settings             tc (tipo de cambio ARS/USD)
       a.download = 'smg-backup-' + isoDate(new Date()) + '.json'; a.click(); URL.revokeObjectURL(a.href);
     });
     $('#syncBtn').addEventListener('click', async () => {
-      try { await Db.resyncCatalog(); toast('Catálogo público re-sincronizado.', true); }
+      try { await runPhotoMigration(true); await Db.resyncCatalog(); toast('Catálogo público re-sincronizado.', true); }
       catch (err) { console.error(err); toast('No se pudo sincronizar el catálogo.'); }
     });
 

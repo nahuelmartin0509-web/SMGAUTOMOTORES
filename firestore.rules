@@ -14,6 +14,13 @@ service cloud.firestore {
       allow read: if true;
       allow write: if signedIn();
     }
+    // Galería de fotos del catálogo público (se carga bajo demanda por unidad)
+    match /galeria/{id} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+    // Fotos completas de cada vehículo para el CRM (solo staff)
+    match /fotos/{id} { allow read, write: if signedIn(); }
 
     // Datos internos: solo usuarios autenticados (staff)
     match /vehiculos/{id} {
