@@ -261,3 +261,6 @@ body.role-vendedor .admin-only{display:none!important}
 .cot-actions{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:1.2rem}
 @media(max-width:960px){.cot-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.cot-actions{grid-template-columns:1fr}.cot-plan{grid-template-columns:80px 1fr 60px}}
+.cot-plan-head,.cot-plan--both{display:grid;grid-template-columns:86px 1fr 1fr;gap:.6rem;align-items:center}
+.cot-plan-head{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:.2rem 0 .35rem;border-bottom:1px solid var(--line)}
+.cot-plan-head span:not(:first-child){text-align:right}

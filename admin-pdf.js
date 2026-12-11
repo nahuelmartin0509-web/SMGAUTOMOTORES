@@ -151,6 +151,7 @@
 
     const resumen = [
       ['Unidad', c.vehiculo || '—'],
+      ['Modalidad', c.modLabel || '—'],
       ['Valor total', fmt(c.valorTotal)],
       ['Entrega inicial / Anticipo', fmt(c.entrega)]
     ];
@@ -180,14 +181,19 @@
     doc.setTextColor(...BLACK); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
     doc.text('OPCIONES DE CUOTAS', M, afterSummary);
 
-    const planes = (c.cuotas || []).map(q => [
-      `${q.plazo} cuotas fijas`,
-      fmt(q.valor),
-      q.manual ? 'Cotización personalizada' : 'Cuota estimada'
-    ]);
+    const isBoth = c.mod === 'ambas';
+    const head = isBoth
+      ? [['Plazo', `Tasa (${c.pctTasa}%)`, `UVA (${c.pctUva}%)`]]
+      : [['Plazo', 'Valor de cuota', 'Modalidad']];
+    const planes = (c.cuotas || []).map(q => isBoth
+      ? [`${q.plazo} cuotas`, fmt(q.tasa), fmt(q.uva)]
+      : [`${q.plazo} cuotas`, fmt(q.valor), q.manual ? `${c.modLabel} · Personalizada` : c.modLabel]);
+    const colStyles = isBoth
+      ? { 0: { fontStyle: 'bold', cellWidth: 50 }, 1: { halign: 'right', fontStyle: 'bold' }, 2: { halign: 'right', fontStyle: 'bold' } }
+      : { 0: { fontStyle: 'bold', cellWidth: 50 }, 1: { halign: 'right', fontStyle: 'bold', cellWidth: 55 }, 2: { textColor: [107, 107, 114] } };
 
     doc.autoTable({
-      head: [['Plazo', 'Valor de cuota', 'Referencia']],
+      head,
       body: planes,
       startY: afterSummary + 4,
       margin: { left: M, right: M, bottom: 22 },
@@ -195,7 +201,7 @@
       styles: { font: 'helvetica', fontSize: 10.5, cellPadding: 4, lineColor: [205, 205, 210], lineWidth: 0.2, textColor: [26, 26, 29], valign: 'middle' },
       headStyles: { fillColor: RED, textColor: 255, fontStyle: 'bold' },
       alternateRowStyles: { fillColor: GREY },
-      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 }, 1: { halign: 'right', fontStyle: 'bold', cellWidth: 55 }, 2: { textColor: [107, 107, 114] } }
+      columnStyles: colStyles
     });
 
     drawFooter(doc, W, H, M, 'Cotización orientativa sujeta a aprobación crediticia y variaciones sin previo aviso.');
