@@ -7,7 +7,7 @@
 <title>Panel Staff | SMG Automotores</title>
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=20261201">
+<link rel="stylesheet" href="admin.css?v=20261211">
 </head>
 <body class="is-login">
 
@@ -35,6 +35,7 @@
       <button class="nav-i is-active" data-view="inventory"><svg viewBox="0 0 24 24"><path d="M3 13l2-6a2 2 0 012-1.4h10A2 2 0 0119 7l2 6v5h-2v-2H5v2H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></svg>Inventario</button>
       <button class="nav-i" data-view="ops"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Registrar operación</button>
       <button class="nav-i" data-view="debts"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Deudas y Cuentas</button>
+      <button class="nav-i" data-view="cotizador"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>Cotizador</button>
       <button class="nav-i admin-only" data-view="data"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Datos / Firebase</button>
     </nav>
     <div class="side__foot">
@@ -169,7 +170,74 @@
       </div>
     </section>
 
-    <!-- ========== VISTA 4: DATOS / FIREBASE ========== -->
+    <!-- ========== VISTA 4: COTIZADOR ========== -->
+    <section class="view" id="view-cotizador">
+      <div class="cot-grid">
+        <div class="card pad">
+          <span class="eyebrow">Simulación comercial</span>
+          <h3>Datos de la cotización</h3>
+          <label class="f"><span>Vehículo del stock</span>
+            <select id="cotVeh"><option value="">— Carga manual —</option></select>
+          </label>
+          <div class="row2">
+            <label class="f"><span>Vehículo (descripción)</span><input type="text" id="cotVehTxt" placeholder="Ej: Toyota Corolla XEI 2021"></label>
+            <div class="f"><span>Valor total</span>
+              <div class="cur"><input type="number" id="cotValor" min="0" step="any" placeholder="0"><select id="cotMon"><option value="ARS">ARS</option><option value="USD">USD</option></select></div>
+            </div>
+          </div>
+          <p class="note" id="cotTcNote" hidden></p>
+
+          <div class="sub" style="margin-top:.8rem">Cliente (opcional)</div>
+          <div class="row2">
+            <label class="f"><span>Nombre</span><input type="text" id="cotCliente" placeholder="Ej: Juan Pérez"></label>
+            <label class="f"><span>WhatsApp</span><input type="tel" id="cotTel" placeholder="Ej: 381 555-1234"></label>
+          </div>
+
+          <div class="sub" style="margin-top:.6rem">Entrega y parte de pago</div>
+          <label class="f"><span>Entrega inicial / Anticipo</span><input type="number" id="cotEntrega" min="0" step="any" value="0"></label>
+          <label class="f f--chk"><input type="checkbox" id="cotUsadoChk"><span>Toma usado en parte de pago</span></label>
+          <div class="row2" id="cotUsadoBox" hidden>
+            <label class="f"><span>Vehículo usado</span><input type="text" id="cotUsadoTxt" placeholder="Marca, modelo y año"></label>
+            <label class="f"><span>Valor tomado</span><input type="number" id="cotUsadoVal" min="0" step="any" value="0"></label>
+          </div>
+
+          <div class="sub" style="margin-top:.6rem">Plazos y tasa</div>
+          <div class="row2" style="align-items:end">
+            <label class="f"><span>Tasa mensual estimada (%)</span><input type="number" id="cotTasa" min="0" step="0.1" value="5.5"></label>
+            <div class="f"><button type="button" class="btn btn--outline btn--sm" id="cotRecalc">Recalcular cuotas</button></div>
+          </div>
+          <div class="cot-plazos-head">
+            <span>Plazos a incluir</span>
+            <div>
+              <button type="button" class="link" id="cotAllPlazos">Marcar todas</button>
+              <button type="button" class="link link--mut" id="cotOnePlazo">Solo 12</button>
+            </div>
+          </div>
+          <div class="cot-plazos" id="cotPlazos">
+            <label class="plazo-chip"><input type="checkbox" value="12" checked><span>12 cuotas</span></label>
+            <label class="plazo-chip"><input type="checkbox" value="18" checked><span>18 cuotas</span></label>
+            <label class="plazo-chip"><input type="checkbox" value="24" checked><span>24 cuotas</span></label>
+            <label class="plazo-chip"><input type="checkbox" value="36"><span>36 cuotas</span></label>
+            <label class="plazo-chip"><input type="checkbox" value="42"><span>42 cuotas</span></label>
+          </div>
+        </div>
+
+        <div class="card pad cot-res">
+          <span class="eyebrow">Resumen y exportación</span>
+          <h3>Detalle de financiación</h3>
+          <div class="profit" id="cotSummary"></div>
+          <div class="sub">Cuotas seleccionadas <small style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">(podés editar el monto manualmente)</small></div>
+          <div id="cotPlans"></div>
+          <div class="cot-actions">
+            <button type="button" class="btn btn--dark" id="cotPdfBtn">Descargar PDF</button>
+            <button type="button" class="btn btn--red" id="cotWaBtn">Enviar por WhatsApp</button>
+          </div>
+          <p class="note">Al enviar por WhatsApp se descarga automáticamente el PDF para que puedas adjuntarlo en el chat.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== VISTA 5: DATOS / FIREBASE ========== -->
     <section class="view" id="view-data">
       <div class="grid2">
         <div class="card pad">
@@ -211,6 +279,7 @@
     <div class="drawer__body" id="drBody"></div>
     <footer class="drawer__foot">
       <button type="button" class="btn btn--danger btn--sm admin-only" id="drDelete">Eliminar</button>
+      <button type="button" class="btn btn--outline btn--sm" id="drQuote">Cotizar financiación</button>
       <span class="toolbar__sp"></span>
       <button type="button" class="btn btn--outline btn--sm" id="drCancel">Cancelar</button>
       <button type="submit" class="btn btn--red btn--sm">Guardar cambios</button>
@@ -235,9 +304,9 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="docFileInput" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" hidden>
 
-<script src="firebase-config.js?v=20261201"></script>
-<script src="admin-data.js?v=20261201"></script>
-<script src="admin-pdf.js?v=20261201"></script>
-<script src="admin.js?v=20261201"></script>
+<script src="firebase-config.js?v=20261211"></script>
+<script src="admin-data.js?v=20261211"></script>
+<script src="admin-pdf.js?v=20261211"></script>
+<script src="admin.js?v=20261211"></script>
 </body>
 </html>

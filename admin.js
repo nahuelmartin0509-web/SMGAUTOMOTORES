@@ -20,9 +20,9 @@
   const DOC_LABEL = Object.fromEntries(DOCS);
   const PAGAN = { agencia: 'Agencia', cliente: 'Cliente', titular: 'Titular (consignante)' };
   const CATEGORIAS = { sedan: 'Sedán', hatchback: 'Hatchback', suv: 'SUV', pickup: 'Pick-up / 4x4', utilitario: 'Utilitarios' };
-  const VIEW_TITLES = { inventory: 'Inventario y Ficha 360°', ops: 'Registrar operación', debts: 'Deudas y Cuentas Corrientes', data: 'Datos / Firebase' };
+  const VIEW_TITLES = { inventory: 'Inventario y Ficha 360°', ops: 'Registrar operación', debts: 'Deudas y Cuentas Corrientes', cotizador: 'Cotizador de Financiación', data: 'Datos / Firebase' };
 
-  const S = { user: null, vehicles: [], reservations: [], receivables: [], settings: { tc: 1400 }, view: 'inventory', debtTab: 'cobrar', drawer: null, modalSubmit: null };
+  const S = { user: null, vehicles: [], reservations: [], receivables: [], settings: { tc: 1400 }, view: 'inventory', debtTab: 'cobrar', drawer: null, modalSubmit: null, cot: { custom: {} } };
   const isAdmin = () => !!S.user && S.user.role === 'admin';
 
   /* ---------- formato ---------- */
@@ -102,7 +102,7 @@
   }
   function renderAll() {
     $('#tcInput').value = S.settings.tc;
-    renderInventory(); renderOps(); renderDebts(); renderData();
+    renderInventory(); renderOps(); renderDebts(); renderCotizador(); renderData();
   }
 
   /* ===== VISTA 1: INVENTARIO ===== */
@@ -738,6 +738,131 @@
     toast(saldo(c) <= 0 ? 'Cuenta cancelada por completo.' : 'Cuota registrada.', true);
   }
 
+  /* ===== VISTA 4: COTIZADOR ===== */
+  function renderCotizador() {
+    const selEl = $('#cotVeh'); if (!selEl) return;
+    const prev = selEl.value;
+    const optsHtml = S.vehicles.filter(v => v.estado !== 'vendido')
+      .sort((a, b) => label(a).localeCompare(label(b), 'es'))
+      .map(v => `<option value="${v.id}">${esc(label(v))} ${esc(v.anio)}${v.dominio ? ' · ' + esc(v.dominio) : ''}</option>`).join('');
+    selEl.innerHTML = `<option value="">— Carga manual —</option>${optsHtml}`;
+    if (prev && S.vehicles.some(v => v.id === prev && v.estado !== 'vendido')) selEl.value = prev;
+    calcCotizador();
+  }
+  function loadVehicleIntoCot(v) {
+    if (!v) return;
+    const selEl = $('#cotVeh');
+    if (v.id && [...selEl.options].some(o => o.value === v.id)) selEl.value = v.id;
+    else selEl.value = '';
+    $('#cotVehTxt').value = `${label(v)} ${v.anio || ''}`.trim();
+    const note = $('#cotTcNote');
+    if (num(v.listaARS) > 0) {
+      $('#cotMon').value = 'ARS'; $('#cotValor').value = Math.round(num(v.listaARS));
+      note.hidden = true;
+    } else if (num(v.listaUSD) > 0) {
+      $('#cotMon').value = 'ARS'; $('#cotValor').value = Math.round(num(v.listaUSD) * tc());
+      note.textContent = `Convertido desde ${usd(v.listaUSD)} al TC 1 USD = ${ars(tc())} (podés editar el valor o cambiar la moneda).`;
+      note.hidden = false;
+    } else {
+      $('#cotValor').value = ''; note.hidden = true;
+    }
+    S.cot.custom = {};
+    calcCotizador();
+  }
+  function calcCuotaAuto(saldoFin, plazo, tasaMensual) {
+    if (saldoFin <= 0 || !plazo) return 0;
+    const r = num(tasaMensual) / 100;
+    if (r <= 0) return Math.round(saldoFin / plazo);
+    return Math.round(saldoFin * r / (1 - Math.pow(1 + r, -plazo)));
+  }
+  function calcCotizador() {
+    const mon = $('#cotMon').value || 'ARS';
+    const valor = num($('#cotValor').value);
+    const entrega = num($('#cotEntrega').value);
+    const usadoAct = $('#cotUsadoChk').checked;
+    const usadoVal = usadoAct ? num($('#cotUsadoVal').value) : 0;
+    const usadoTxt = $('#cotUsadoTxt').value.trim();
+    const saldoFin = Math.max(0, valor - entrega - usadoVal);
+    const tasa = num($('#cotTasa').value);
+
+    const sumBox = $('#cotSummary');
+    if (sumBox) {
+      sumBox.innerHTML = `<h4>Resumen (${mon})</h4>
+        <div><span>Valor de la unidad</span><span>${cash(valor, mon)}</span></div>
+        <div><span>Entrega inicial</span><span>- ${cash(entrega, mon)}</span></div>
+        ${usadoAct ? `<div><span>Usado${usadoTxt ? ' (' + esc(usadoTxt) + ')' : ''}</span><span>- ${cash(usadoVal, mon)}</span></div>` : ''}
+        <div class="big"><span>Saldo a financiar</span><span class="${saldoFin > 0 ? 'pos' : ''}">${cash(saldoFin, mon)}</span></div>`;
+    }
+
+    const checks = $$('#cotPlazos input[type=checkbox]:checked').map(c => +c.value);
+    const plansBox = $('#cotPlans');
+    if (!plansBox) return;
+    if (!checks.length) {
+      plansBox.innerHTML = '<p class="note">Seleccioná al menos un plazo de cuotas (12, 18, 24, 36 o 42).</p>';
+      return;
+    }
+    plansBox.innerHTML = checks.map(plazo => {
+      const hasCustom = plazo in S.cot.custom;
+      const val = hasCustom ? S.cot.custom[plazo] : calcCuotaAuto(saldoFin, plazo, tasa);
+      return `<div class="cot-plan" data-plazo="${plazo}">
+        <b>${plazo} cuotas</b>
+        <div class="cot-plan__inp">
+          <span>${mon === 'USD' ? 'US$' : '$'}</span>
+          <input type="number" min="0" step="any" value="${val || ''}" placeholder="0" aria-label="Cuota en ${plazo} meses">
+        </div>
+        <small class="${hasCustom ? 'is-man' : ''}">${hasCustom ? 'Manual' : 'Estimado'}</small>
+      </div>`;
+    }).join('');
+  }
+  function getCotData() {
+    const vehiculo = $('#cotVehTxt').value.trim();
+    const mon = $('#cotMon').value || 'ARS';
+    const valorTotal = num($('#cotValor').value);
+    const entrega = num($('#cotEntrega').value);
+    const usadoAct = $('#cotUsadoChk').checked;
+    const usadoVal = usadoAct ? num($('#cotUsadoVal').value) : 0;
+    const saldoFin = Math.max(0, valorTotal - entrega - usadoVal);
+    if (!vehiculo) { toast('Ingresá o seleccioná un vehículo.'); return null; }
+    if (valorTotal <= 0) { toast('Ingresá el valor total del vehículo.'); return null; }
+    const cuotas = $$('#cotPlans .cot-plan').map(row => {
+      const plazo = +row.dataset.plazo;
+      const valor = num($('input', row).value);
+      return { plazo, valor, manual: plazo in S.cot.custom };
+    });
+    if (!cuotas.length) { toast('Seleccioná al menos un plazo de cuotas.'); return null; }
+    return {
+      vehiculo, moneda: mon, valorTotal, entrega,
+      usado: { activo: usadoAct, detalle: $('#cotUsadoTxt').value.trim(), valor: usadoVal },
+      saldo: saldoFin, cliente: $('#cotCliente').value.trim(), telefono: $('#cotTel').value.trim(),
+      tasa: num($('#cotTasa').value), cuotas
+    };
+  }
+  function normalizeWaPhone(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('0')) d = d.slice(1);
+    if (d.length === 10) return '549' + d;
+    if (d.startsWith('54') && d.length === 12 && d[2] !== '9') return '549' + d.slice(2);
+    return d;
+  }
+  function buildCotWaText(c) {
+    const fmt = n => cash(n, c.moneda);
+    const lines = [
+      c.cliente ? `Hola *${c.cliente}*! Te paso la cotización de financiación desde *SMG Automotores*:` : 'Hola! Te paso la cotización de financiación desde *SMG Automotores*:',
+      '',
+      `*Unidad:* ${c.vehiculo}`,
+      `*Valor total:* ${fmt(c.valorTotal)}`,
+      `*Entrega inicial:* ${fmt(c.entrega)}`
+    ];
+    if (c.usado.activo && c.usado.valor > 0) {
+      lines.push(`*Usado en parte de pago${c.usado.detalle ? ' (' + c.usado.detalle + ')' : ''}:* ${fmt(c.usado.valor)}`);
+    }
+    lines.push(`*Saldo a financiar:* ${fmt(c.saldo)}`, '', '*Opciones de cuotas:*');
+    c.cuotas.forEach(q => lines.push(`• *${q.plazo} cuotas* de ${fmt(q.valor)}`));
+    lines.push('', '_Te adjunto la ficha en PDF con el detalle completo._', 'SMG Automotores · Lavalle 2219, San Miguel de Tucumán');
+    return lines.join('\n');
+  }
+
   /* ===== VISTA 4: DATOS ===== */
   function renderData() {
     if (!isAdmin()) return;
@@ -876,6 +1001,13 @@ settings             tc (tipo de cambio ARS/USD)
     $('#vForm').addEventListener('change', e => { if (e.target.name === 'origen') { toggleConsig(); updateProfit(); } });
     $('#vForm').addEventListener('submit', saveVehicle);
     $('#drDelete').addEventListener('click', deleteVehicle);
+    $('#drQuote').addEventListener('click', () => {
+      if (!S.drawer) return;
+      const v = collect($('#vForm'), S.drawer.base);
+      closeDrawer();
+      setView('cotizador');
+      loadVehicleIntoCot(v);
+    });
 
     // foto del vehículo: se redimensiona en el navegador y se guarda como dataURL en Firestore (sin Storage)
     $('#drBody').addEventListener('click', e => {
@@ -963,6 +1095,55 @@ settings             tc (tipo de cambio ARS/USD)
       if (!S.modalSubmit) return;
       const r = await S.modalSubmit(e.target);
       if (r !== false) closeModal();
+    });
+
+    // cotizador
+    $('#cotVeh').addEventListener('change', e => {
+      const v = vById(e.target.value);
+      if (v) loadVehicleIntoCot(v);
+      else { $('#cotTcNote').hidden = true; S.cot.custom = {}; calcCotizador(); }
+    });
+    ['cotValor', 'cotMon', 'cotEntrega', 'cotUsadoTxt', 'cotUsadoVal', 'cotTasa'].forEach(id => {
+      $('#' + id).addEventListener('input', () => { S.cot.custom = {}; calcCotizador(); });
+    });
+    $('#cotUsadoChk').addEventListener('change', e => {
+      $('#cotUsadoBox').hidden = !e.target.checked;
+      S.cot.custom = {}; calcCotizador();
+    });
+    $('#cotPlazos').addEventListener('change', calcCotizador);
+    $('#cotAllPlazos').addEventListener('click', () => {
+      $$('#cotPlazos input[type=checkbox]').forEach(c => { c.checked = true; });
+      calcCotizador();
+    });
+    $('#cotOnePlazo').addEventListener('click', () => {
+      $$('#cotPlazos input[type=checkbox]').forEach((c, i) => { c.checked = i === 0; });
+      calcCotizador();
+    });
+    $('#cotRecalc').addEventListener('click', () => { S.cot.custom = {}; calcCotizador(); toast('Cuotas recalculadas.', true); });
+    $('#cotPlans').addEventListener('input', e => {
+      const row = e.target.closest('.cot-plan'); if (!row) return;
+      const plazo = +row.dataset.plazo;
+      if (e.target.value === '') delete S.cot.custom[plazo];
+      else S.cot.custom[plazo] = num(e.target.value);
+      const tag = $('small', row);
+      if (tag) { tag.textContent = plazo in S.cot.custom ? 'Manual' : 'Estimado'; tag.classList.toggle('is-man', plazo in S.cot.custom); }
+    });
+    $('#cotPdfBtn').addEventListener('click', async e => {
+      const data = getCotData(); if (!data) return;
+      const btn = e.currentTarget, txt = btn.textContent; btn.disabled = true; btn.textContent = 'Generando PDF…';
+      try { await window.SMGPdf.cotizacion(data); toast('Cotización descargada en PDF.', true); }
+      catch (err) { console.error(err); toast('No se pudo generar el PDF.'); }
+      finally { btn.disabled = false; btn.textContent = txt; }
+    });
+    $('#cotWaBtn').addEventListener('click', async e => {
+      const data = getCotData(); if (!data) return;
+      const btn = e.currentTarget, txt = btn.textContent; btn.disabled = true; btn.textContent = 'Preparando…';
+      try { await window.SMGPdf.cotizacion(data); } catch (err) { console.error(err); }
+      finally { btn.disabled = false; btn.textContent = txt; }
+      const phone = normalizeWaPhone(data.telefono);
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildCotWaText(data))}`;
+      window.open(url, '_blank', 'noopener');
+      toast('PDF descargado. Adjuntalo en el chat de WhatsApp.', true);
     });
 
     // datos

@@ -7,7 +7,7 @@
 <meta name="description" content="SMG Automotores: compra, venta, permutas, consignaciones y financiación de autos usados y 0km en Lavalle 2219, San Miguel de Tucumán.">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261201">
+<link rel="stylesheet" href="styles.css?v=20261211">
 </head>
 <body class="cat-loading">
 
@@ -116,15 +116,15 @@
   </div>
 </section>
 
-<section class="finance" id="financiacion">
-  <div class="container finance__grid">
-    <div class="finance__img"><img src="BANNER PRENDARIOS.jpg" alt="Prendarios.com - Financiamos usados y 0km" loading="lazy"></div>
-    <div class="finance__text">
-      <img class="finance__logo" src="LOGO PRENDARIOS.png" alt="Prendarios.com">
-      <span class="eyebrow eyebrow--green">Financiación a tu medida</span>
-      <h2>Financiá tu próximo vehículo en simples pasos<i class="line line--green"></i></h2>
-      <p>Trabajamos junto a Prendarios.com para ofrecerte las mejores líneas de créditos prendarios del mercado. Simulá tu préstamo online para unidades 0km o usadas y descubrí la cuota que mejor se adapta a tu bolsillo, con gestión rápida y respaldo bancario.</p>
-      <a class="btn btn--green" href="https://www.prendarios.com" target="_blank" rel="noopener">Consultar</a>
+<section class="finance-cta" id="financiacion">
+  <div class="container finance-cta__in">
+    <div class="finance-cta__text">
+      <span class="eyebrow eyebrow--light">Financiación y créditos prendarios</span>
+      <h2>¿Querés financiar tu próximo vehículo?</h2>
+      <p>Trabajamos con líneas de créditos prendarios para usados seleccionados y 0km, y tomamos tu usado en parte de pago. Pedinos una cotización personalizada al instante.</p>
+    </div>
+    <div class="finance-cta__act">
+      <a class="btn btn--red btn--hero btn--wa" href="https://wa.me/5493815847982?text=Hola%20SMG%20Automotores%2C%20quiero%20solicitar%20una%20cotizaci%C3%B3n%20de%20financiaci%C3%B3n" target="_blank" rel="noopener">Cotizar por WhatsApp</a>
     </div>
   </div>
 </section>
@@ -251,12 +251,12 @@
   render(false);
   /* Animaciones al hacer scroll */
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
-  document.querySelectorAll('.about__text,.card-s,.finance__img,.finance__text,.rev,.qa,.map,.sec-head:not(.reveal)').forEach(e=>e.classList.add('reveal'));
+  document.querySelectorAll('.about__text,.card-s,.finance-cta__in,.rev,.qa,.map,.sec-head:not(.reveal)').forEach(e=>e.classList.add('reveal'));
   document.querySelectorAll('.reveal').forEach((el,i)=>{el.style.transitionDelay=(i%3)*90+'ms';io.observe(el)});
   /* Catálogo en vivo (Firestore): catalog-live.js reemplaza las tarjetas y llama a refresh() */
   window.SMGCatalog={refresh(){cars=[...document.querySelectorAll('#cars .car')];cars.forEach(c=>io.observe(c));render(false)}};
 </script>
-<script src="firebase-config.js?v=20261201"></script>
-<script src="catalog-live.js?v=20261201"></script>
+<script src="firebase-config.js?v=20261211"></script>
+<script src="catalog-live.js?v=20261211"></script>
 </body>
 </html>

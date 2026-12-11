@@ -57,6 +57,34 @@
   };
   const fechaHoy = () => { const d = new Date(); return [d.getDate(), d.getMonth() + 1, d.getFullYear()].map((n, i) => i < 2 ? String(n).padStart(2, '0') : n).join('/'); };
 
+  function drawHeader(doc, logo, W, M) {
+    doc.setFillColor(...BLACK); doc.rect(0, 0, W, 34, 'F');
+    doc.setFillColor(...RED); doc.rect(0, 34, W, 2, 'F');
+    if (logo) {
+      const h = 26, w = h * logo.w / logo.h;
+      doc.addImage(logo.data, 'PNG', M, 4, w, h);
+    } else {
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+      doc.text(AGENCIA.nombre, M, 20);
+    }
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(AGENCIA.nombre, W - M, 12, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    doc.text(AGENCIA.direccion, W - M, 18.5, { align: 'right' });
+    doc.text(AGENCIA.contacto, W - M, 24, { align: 'right' });
+    doc.text(AGENCIA.web, W - M, 29.5, { align: 'right' });
+  }
+  function drawFooter(doc, W, H, M, note) {
+    const pages = doc.getNumberOfPages();
+    for (let p = 1; p <= pages; p++) {
+      doc.setPage(p);
+      doc.setDrawColor(205, 205, 210); doc.setLineWidth(0.2); doc.line(M, H - 13, W - M, H - 13);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(107, 107, 114);
+      doc.text(note, M, H - 8);
+      doc.text(`Página ${p} de ${pages}`, W - M, H - 8, { align: 'right' });
+    }
+  }
+
   async function stock(vehicles) {
     await ensureLibs();
     const logo = await loadLogo();
@@ -69,25 +97,6 @@
       i + 1, titulo(v), String(v.anio || ''), (Number(v.km) > 0 ? nf.format(v.km) : '0') + ' km',
       v.color || '—', precio(v)
     ]);
-
-    function header() {
-      doc.setFillColor(...BLACK); doc.rect(0, 0, W, 34, 'F');
-      doc.setFillColor(...RED); doc.rect(0, 34, W, 2, 'F');
-      let textX = M;
-      if (logo) {
-        const h = 26, w = h * logo.w / logo.h;
-        doc.addImage(logo.data, 'PNG', M, 4, w, h); textX = M + w + 6;
-      } else {
-        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-        doc.text(AGENCIA.nombre, M, 20);
-      }
-      doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(AGENCIA.nombre, W - M, 12, { align: 'right' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-      doc.text(AGENCIA.direccion, W - M, 18.5, { align: 'right' });
-      doc.text(AGENCIA.contacto, W - M, 24, { align: 'right' });
-      doc.text(AGENCIA.web, W - M, 29.5, { align: 'right' });
-    }
 
     doc.autoTable({
       head: [['N°', 'Vehículo', 'Año', 'Kilometraje', 'Color', 'Precio de lista']],
@@ -105,7 +114,7 @@
         5: { halign: 'right', fontStyle: 'bold', cellWidth: 34 }
       },
       didDrawPage: data => {
-        header();
+        drawHeader(doc, logo, W, M);
         if (data.pageNumber === 1) {
           doc.setTextColor(...BLACK); doc.setFont('helvetica', 'bold'); doc.setFontSize(22);
           doc.text('STOCK DISPONIBLE', M, 50);
@@ -116,17 +125,84 @@
       }
     });
 
-    const pages = doc.getNumberOfPages();
-    for (let p = 1; p <= pages; p++) {
-      doc.setPage(p);
-      doc.setDrawColor(205, 205, 210); doc.setLineWidth(0.2); doc.line(M, H - 13, W - M, H - 13);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(107, 107, 114);
-      doc.text('Precios y disponibilidad sujetos a cambios sin previo aviso.', M, H - 8);
-      doc.text(`Página ${p} de ${pages}`, W - M, H - 8, { align: 'right' });
-    }
+    drawFooter(doc, W, H, M, 'Precios y disponibilidad sujetos a cambios sin previo aviso.');
     const d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     doc.save(`SMG-Stock-Disponible-${iso}.pdf`);
   }
 
-  global.SMGPdf = { stock };
+  async function cotizacion(c) {
+    await ensureLibs();
+    const logo = await loadLogo();
+    const { jsPDF } = global.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 14;
+    const fmt = n => (c.moneda === 'USD' ? 'US$ ' : '$ ') + nf.format(Math.round(Number(n) || 0));
+
+    drawHeader(doc, logo, W, M);
+    doc.setTextColor(...BLACK); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
+    doc.text('COTIZACIÓN DE FINANCIACIÓN', M, 50);
+    doc.setFillColor(...RED); doc.rect(M, 52.5, 34, 1.2, 'F');
+
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(107, 107, 114);
+    const meta = [`Fecha: ${fechaHoy()}`];
+    if (c.cliente) meta.push(`Cliente: ${c.cliente}`);
+    if (c.telefono) meta.push(`Tel: ${c.telefono}`);
+    doc.text(meta.join('   ·   '), M, 59.5);
+
+    const resumen = [
+      ['Unidad', c.vehiculo || '—'],
+      ['Valor total', fmt(c.valorTotal)],
+      ['Entrega inicial / Anticipo', fmt(c.entrega)]
+    ];
+    if (c.usado && c.usado.activo && Number(c.usado.valor) > 0) {
+      const det = c.usado.detalle ? ` (${c.usado.detalle})` : '';
+      resumen.push(['Usado en parte de pago' + det, '- ' + fmt(c.usado.valor)]);
+    }
+    resumen.push(['SALDO A FINANCIAR', fmt(c.saldo)]);
+
+    doc.autoTable({
+      body: resumen,
+      startY: 66,
+      margin: { left: M, right: M },
+      theme: 'grid',
+      styles: { font: 'helvetica', fontSize: 10, cellPadding: 3.5, lineColor: [205, 205, 210], lineWidth: 0.2, textColor: [26, 26, 29] },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 75, fillColor: GREY }, 1: { halign: 'right', fontStyle: 'bold' } },
+      didParseCell: data => {
+        if (data.row.index === resumen.length - 1) {
+          data.cell.styles.fillColor = BLACK;
+          data.cell.styles.textColor = [255, 255, 255];
+          data.cell.styles.fontSize = 11;
+        }
+      }
+    });
+
+    const afterSummary = doc.lastAutoTable.finalY + 10;
+    doc.setTextColor(...BLACK); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+    doc.text('OPCIONES DE CUOTAS', M, afterSummary);
+
+    const planes = (c.cuotas || []).map(q => [
+      `${q.plazo} cuotas fijas`,
+      fmt(q.valor),
+      q.manual ? 'Cotización personalizada' : 'Cuota estimada'
+    ]);
+
+    doc.autoTable({
+      head: [['Plazo', 'Valor de cuota', 'Referencia']],
+      body: planes,
+      startY: afterSummary + 4,
+      margin: { left: M, right: M, bottom: 22 },
+      theme: 'grid',
+      styles: { font: 'helvetica', fontSize: 10.5, cellPadding: 4, lineColor: [205, 205, 210], lineWidth: 0.2, textColor: [26, 26, 29], valign: 'middle' },
+      headStyles: { fillColor: RED, textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: GREY },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 55 }, 1: { halign: 'right', fontStyle: 'bold', cellWidth: 55 }, 2: { textColor: [107, 107, 114] } }
+    });
+
+    drawFooter(doc, W, H, M, 'Cotización orientativa sujeta a aprobación crediticia y variaciones sin previo aviso.');
+    const d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const slug = (c.vehiculo || 'unidad').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'unidad';
+    doc.save(`SMG-Cotizacion-${slug}-${iso}.pdf`);
+  }
+
+  global.SMGPdf = { stock, cotizacion };
 })(window);
