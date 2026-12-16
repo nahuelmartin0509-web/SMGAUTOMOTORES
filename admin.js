@@ -769,11 +769,9 @@
     S.cot.custom = {};
     calcCotizador();
   }
-  function calcCuotaAuto(saldoFin, plazo, tnaPct) {
+  function calcCuotaAuto(saldoFin, plazo, pct) {
     if (saldoFin <= 0 || !plazo) return 0;
-    const r = (num(tnaPct) / 100) / 12;
-    if (r <= 0) return Math.round(saldoFin / plazo);
-    return Math.round(saldoFin * r / (1 - Math.pow(1 + r, -plazo)));
+    return Math.round(saldoFin * (1 + num(pct) / 100) / plazo);
   }
   function cotModLabel(mod, pctTasa, pctUva) {
     if (mod === 'uva') return `UVA (${pctUva}%)`;
