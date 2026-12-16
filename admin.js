@@ -805,7 +805,7 @@
     const plansBox = $('#cotPlans');
     if (!plansBox) return;
     if (!checks.length) {
-      plansBox.innerHTML = '<p class="note">Seleccioná al menos un plazo de cuotas (12, 18, 24, 36 o 42).</p>';
+      plansBox.innerHTML = '<p class="note">Seleccioná al menos un plazo de cuotas (12, 18, 24, 36 o 48).</p>';
       return;
     }
     const sym = mon === 'USD' ? 'US$' : '$';
