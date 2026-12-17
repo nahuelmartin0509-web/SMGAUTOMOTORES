@@ -20,13 +20,17 @@
 
   function card(c, idx) {
     const reservado = c.estado === 'senado', titulo = esc(c.titulo || '');
+    const fullName = ((c.titulo || c.marca || '') + (c.anio ? ' ' + c.anio : '')).trim();
+    const rawPrice = Number(c.listaARS) > 0 ? Number(c.listaARS) : (Number(c.listaUSD) > 0 ? Number(c.listaUSD) : (Number(c.precio) > 0 ? Number(c.precio) : 0));
+    const currency = Number(c.listaARS) > 0 ? 'ARS' : (Number(c.listaUSD) > 0 ? 'USD' : 'ARS');
+    const priceAttrs = rawPrice > 0 ? ` data-value="${rawPrice}" data-currency="${currency}"` : '';
     const tag = reservado ? '<span class="tag tag--res">Reservado / Señado</span>'
       : (c.etiqueta ? `<span class="tag">${esc(c.etiqueta)}</span>` : '');
     const km = Number(c.km) > 0 ? nf.format(c.km) + ' km' : '0 km';
     const extra = c.extra ? `<li>${/gnc/i.test(c.extra) ? ICO_GNC : ICO_OK}${esc(c.extra)}</li>` : '';
     const msg = encodeURIComponent('Hola SMG Automotores, quiero consultar por el ' + (c.titulo || ''));
     const n = Math.min(8, Number(c.nfotos) || (Array.isArray(c.imagenes) ? c.imagenes.length : 0) || 0);
-    return `<article class="car reveal${reservado ? ' car--res' : ''}" data-cat="${esc(c.categoria || 'sedan')}" data-id="${esc(c.id)}" data-n="${n}">
+    return `<article class="car reveal${reservado ? ' car--res' : ''}" data-cat="${esc(c.categoria || 'sedan')}" data-id="${esc(c.id)}" data-name="${esc(fullName)}"${priceAttrs} data-n="${n}">
         <div class="car__img">
           <div class="car__media">${slide(c.foto || 'LOGO.png', titulo, idx > 2)}</div>
           ${tag}
