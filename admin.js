@@ -136,6 +136,7 @@
         <td class="num">${moneyPair(v.listaARS, v.listaUSD)}</td>
         <td><div class="prog ${pct < 60 ? 'low' : ''}" style="--p:${pct}%"><i></i>${dn}/${DOCS.length}</div></td>
         <td>${debt ? `<span class="b b--red">${ars(debt)}</span>` : '<span class="b b--ok">Sin deudas</span>'}</td>
+        <td class="col-act admin-only"><button type="button" class="btn-trash" data-act="del-veh" title="Eliminar vehículo" aria-label="Eliminar ${esc(label(v))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td>
       </tr>`;
     }).join('');
     $('#invEmpty').hidden = list.length > 0;
@@ -493,12 +494,18 @@
     closeDrawer();
     toast(wasNew ? 'Vehículo ingresado al stock.' : 'Ficha actualizada.', true);
   }
-  async function deleteVehicle() {
-    if (!S.drawer || S.drawer.isNew || !isAdmin()) return;
-    const v = S.drawer.base;
-    if (!confirm(`¿Eliminar ${label(v)} (${v.dominio}) del sistema? Esta acción no se puede deshacer.`)) return;
+  async function deleteVehicleById(id) {
+    if (!isAdmin()) return;
+    const v = vById(id);
+    if (!v) return;
+    if (!confirm(`¿Eliminar ${label(v)} (${v.dominio || 'sin dominio'}) del sistema? Esta acción no se puede deshacer.`)) return;
     await Db.remove('vehicles', v.id);
-    closeDrawer(); toast('Vehículo eliminado.');
+    if (S.drawer && S.drawer.base && S.drawer.base.id === v.id) closeDrawer();
+    toast('Vehículo eliminado.');
+  }
+  async function deleteVehicle() {
+    if (!S.drawer || S.drawer.isNew) return;
+    return deleteVehicleById(S.drawer.base.id);
   }
 
     /* ===== VISTA 2: REGISTRAR OPERACIÓN ===== */
@@ -769,14 +776,21 @@
     S.cot.custom = {};
     calcCotizador();
   }
-  function calcCuotaAuto(saldoFin, plazo, pct) {
+  function calcPctPlazo(pctAnual, plazo) {
+    return Math.round(num(pctAnual) * (num(plazo) / 12) * 100) / 100;
+  }
+  function fmtPct(p) {
+    return String(p).replace('.', ',');
+  }
+  function calcCuotaAuto(saldoFin, plazo, pctAnual) {
     if (saldoFin <= 0 || !plazo) return 0;
-    return Math.round(saldoFin * (1 + num(pct) / 100) / plazo);
+    const pctTotal = calcPctPlazo(pctAnual, plazo);
+    return Math.round(saldoFin * (1 + pctTotal / 100) / plazo);
   }
   function cotModLabel(mod, pctTasa, pctUva) {
-    if (mod === 'uva') return `UVA (${pctUva}%)`;
-    if (mod === 'ambas') return `Tasa (${pctTasa}%) / UVA (${pctUva}%)`;
-    return `Tasa (${pctTasa}%)`;
+    if (mod === 'uva') return `UVA (${pctUva}% anual)`;
+    if (mod === 'ambas') return `Tasa (${pctTasa}% anual) / UVA (${pctUva}% anual)`;
+    return `Tasa (${pctTasa}% anual)`;
   }
   function calcCotizador() {
     const mon = $('#cotMon').value || 'ARS';
@@ -810,12 +824,13 @@
     }
     const sym = mon === 'USD' ? 'US$' : '$';
     if (mod === 'ambas') {
-      plansBox.innerHTML = `<div class="cot-plan-head"><span>Plazo</span><span>Tasa (${pctTasa}%)</span><span>UVA (${pctUva}%)</span></div>` + checks.map(plazo => {
+      plansBox.innerHTML = `<div class="cot-plan-head"><span>Plazo</span><span>Tasa (${pctTasa}% anual)</span><span>UVA (${pctUva}% anual)</span></div>` + checks.map(plazo => {
         const kT = 'tasa_' + plazo, kU = 'uva_' + plazo;
         const vT = kT in S.cot.custom ? S.cot.custom[kT] : calcCuotaAuto(saldoFin, plazo, pctTasa);
         const vU = kU in S.cot.custom ? S.cot.custom[kU] : calcCuotaAuto(saldoFin, plazo, pctUva);
+        const pT = fmtPct(calcPctPlazo(pctTasa, plazo)), pU = fmtPct(calcPctPlazo(pctUva, plazo));
         return `<div class="cot-plan cot-plan--both" data-plazo="${plazo}">
-          <b>${plazo} cuotas</b>
+          <div><b>${plazo} cuotas</b><small style="display:block;text-align:left;font-size:.68rem">${pT}% / ${pU}%</small></div>
           <div class="cot-plan__inp"><span>${sym}</span><input type="number" data-kind="tasa" min="0" step="any" value="${vT || ''}" placeholder="0" aria-label="Tasa ${plazo} cuotas"></div>
           <div class="cot-plan__inp"><span>${sym}</span><input type="number" data-kind="uva" min="0" step="any" value="${vU || ''}" placeholder="0" aria-label="UVA ${plazo} cuotas"></div>
         </div>`;
@@ -827,13 +842,14 @@
     plansBox.innerHTML = checks.map(plazo => {
       const k = kind + '_' + plazo, hasCustom = k in S.cot.custom;
       const val = hasCustom ? S.cot.custom[k] : calcCuotaAuto(saldoFin, plazo, pct);
+      const pctPlazo = fmtPct(calcPctPlazo(pct, plazo));
       return `<div class="cot-plan" data-plazo="${plazo}">
         <b>${plazo} cuotas</b>
         <div class="cot-plan__inp">
           <span>${sym}</span>
           <input type="number" data-kind="${kind}" min="0" step="any" value="${val || ''}" placeholder="0" aria-label="Cuota en ${plazo} meses">
         </div>
-        <small class="${hasCustom ? 'is-man' : ''}">${hasCustom ? 'Manual' : cotModLabel(mod, pctTasa, pctUva)}</small>
+        <small class="${hasCustom ? 'is-man' : ''}">${hasCustom ? 'Manual' : `${pctPlazo}% total`}</small>
       </div>`;
     }).join('');
   }
@@ -1021,7 +1037,17 @@ settings             tc (tipo de cambio ARS/USD)
       catch (err) { console.error(err); toast('No se pudo generar el PDF. Revisá tu conexión e intentá de nuevo.'); }
       finally { btn.disabled = false; btn.textContent = txt; }
     });
-    $('#invBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) openDrawer(tr.dataset.id); });
+    $('#invBody').addEventListener('click', async e => {
+      const delBtn = e.target.closest('[data-act="del-veh"]');
+      if (delBtn) {
+        e.stopPropagation();
+        const tr = delBtn.closest('tr[data-id]');
+        if (tr) await deleteVehicleById(tr.dataset.id);
+        return;
+      }
+      const tr = e.target.closest('tr[data-id]');
+      if (tr) openDrawer(tr.dataset.id);
+    });
     $('#stBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) openDrawer(tr.dataset.id); });
 
     // drawer
@@ -1163,9 +1189,10 @@ settings             tc (tipo de cambio ARS/USD)
       if (e.target.value === '') delete S.cot.custom[key];
       else S.cot.custom[key] = num(e.target.value);
       const tag = $('small', row);
-      if (tag) {
+      if (tag && !row.classList.contains('cot-plan--both')) {
         const mod = $('#cotMod').value || 'tasa';
-        tag.textContent = key in S.cot.custom ? 'Manual' : cotModLabel(mod, num($('#cotPctTasa').value), num($('#cotPctUva').value));
+        const pct = mod === 'uva' ? num($('#cotPctUva').value) : num($('#cotPctTasa').value);
+        tag.textContent = key in S.cot.custom ? 'Manual' : `${fmtPct(calcPctPlazo(pct, plazo))}% total`;
         tag.classList.toggle('is-man', key in S.cot.custom);
       }
     });

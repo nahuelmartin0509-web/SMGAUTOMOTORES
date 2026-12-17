@@ -183,7 +183,7 @@
 
     const isBoth = c.mod === 'ambas';
     const head = isBoth
-      ? [['Plazo', `Tasa (${c.pctTasa}%)`, `UVA (${c.pctUva}%)`]]
+      ? [['Plazo', `Tasa (${c.pctTasa}% anual)`, `UVA (${c.pctUva}% anual)`]]
       : [['Plazo', 'Valor de cuota', 'Modalidad']];
     const planes = (c.cuotas || []).map(q => isBoth
       ? [`${q.plazo} cuotas`, fmt(q.tasa), fmt(q.uva)]

@@ -19,6 +19,10 @@ code{background:var(--grey);padding:.1rem .35rem;border-radius:3px;font-size:.85
 .btn--outline{border-color:var(--black);color:var(--black)}.btn--outline:hover{background:var(--black);color:#fff}
 .btn--outline-w{border-color:rgba(255,255,255,.4);color:#fff}.btn--outline-w:hover{background:#fff;color:var(--black)}
 .btn--danger{border-color:var(--red);color:var(--red)}.btn--danger:hover{background:var(--red);color:#fff}
+.btn-trash{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:4px;background:var(--red);color:#fff;cursor:pointer;transition:background .15s,transform .15s;flex-shrink:0}
+.btn-trash:hover{background:var(--red-d);transform:translateY(-1px)}
+.btn-trash--lg{width:38px;height:38px}
+.col-act{width:48px;text-align:center;padding-left:.4rem!important;padding-right:.6rem!important}
 .btn--sm{padding:.55rem 1rem;font-size:.74rem}
 .btn--block{display:block;width:100%}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -269,6 +273,6 @@ body.role-vendedor .admin-only{display:none!important}
 @media(max-width:600px){
   .drawer__foot{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;padding:.85rem 1rem}
   .drawer__foot .toolbar__sp{display:none}
-  .drawer__foot .btn{width:100%;padding:.72rem .5rem;font-size:.73rem;letter-spacing:.04em;text-align:center}
+  .drawer__foot .btn,.drawer__foot .btn-trash{width:100%;padding:.72rem .5rem;font-size:.73rem;letter-spacing:.04em;text-align:center;height:auto}
   #drDelete[hidden] + #drQuote,body.role-vendedor #drQuote{grid-column:1/-1}
 }
