@@ -7,7 +7,7 @@
 <meta name="description" content="SMG Automotores: compra, venta, permutas, consignaciones y financiación de autos usados y 0km en Lavalle 2219, San Miguel de Tucumán.">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261223b">
+<link rel="stylesheet" href="styles.css?v=20261223c">
 <!-- Meta Pixel Code -->
 <script>
 !function(f,b,e,v,n,t,s)
@@ -159,11 +159,11 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
           <div class="pub-cot__row">
             <label class="pub-cot__field" id="pubCotPriceWrap">
               <span>Valor de la unidad (<em id="pubCotCurLbl">ARS</em>)</span>
-              <input type="number" id="pubCotPrice" min="0" step="any" placeholder="Ingresá un valor de referencia">
+              <input type="text" inputmode="numeric" id="pubCotPrice" placeholder="Ej: 20.000.000">
             </label>
             <label class="pub-cot__field">
               <span>Anticipo (mínimo 50%)</span>
-              <input type="number" id="pubCotDownAmt" min="0" step="any" placeholder="0">
+              <input type="text" inputmode="numeric" id="pubCotDownAmt" placeholder="Ej: 10.000.000">
             </label>
           </div>
           <div class="pub-cot__slider-wrap">
@@ -414,6 +414,30 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
     let vehicles=[],mod='uva',plazo=24,cur='ARS',hasQuoted=false;
     const RATES={uva:25,fijo:55};
     const fmt=(v,c)=>(c==='USD'?'US$ ':'$ ')+nfPub.format(Math.round(v));
+    const fmtInput=v=>v>0?nfPub.format(Math.round(v)):'';
+    const fmtPct=p=>String(Math.round(p*100)/100).replace('.',',');
+    function parseMoneyInt(raw,c){
+      if(raw==null||raw==='')return 0;
+      let n=0;
+      if(typeof raw==='number'){
+        n=Math.round(raw);
+      }else{
+        let s=String(raw).trim().replace(/[^\d.,]/g,'');
+        if(!s)return 0;
+        if(/,\d{1,2}$/.test(s)){
+          s=s.replace(/\./g,'').replace(',','.');
+          n=Math.round(parseFloat(s));
+        }else if(/\.\d{1,2}$/.test(s)&&!/\.\d{3}\./.test(s)){
+          s=s.replace(/,/g,'');
+          n=Math.round(parseFloat(s));
+        }else{
+          n=Math.round(Number(s.replace(/[.,]/g,'')));
+        }
+      }
+      if(!Number.isFinite(n)||n<=0)return 0;
+      const maxCap=c==='USD'?250000:180000000;
+      return Math.min(n,maxCap);
+    }
 
     function getSelectedVehicle(){
       const id=vehSel?vehSel.value:'';
@@ -421,40 +445,42 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
     }
     function priceOf(v){
       if(!v)return{val:0,cur:'ARS'};
-      if(Number(v.listaARS)>0)return{val:Number(v.listaARS),cur:'ARS'};
-      if(Number(v.listaUSD)>0)return{val:Number(v.listaUSD),cur:'USD'};
-      if(Number(v.precio)>0)return{val:Number(v.precio),cur:'ARS'};
+      const a=parseMoneyInt(v.listaARS,'ARS');if(a>0)return{val:a,cur:'ARS'};
+      const u=parseMoneyInt(v.listaUSD,'USD');if(u>0)return{val:u,cur:'USD'};
+      const p=parseMoneyInt(v.precio,'ARS');if(p>0)return{val:p,cur:'ARS'};
       return{val:0,cur:'ARS'};
     }
     function computeState(fromAmt){
-      const price=Math.max(0,Number(priceInp&&priceInp.value)||0);
+      const price=parseMoneyInt(priceInp&&priceInp.value,cur);
       const minAnt=Math.round(price*0.5);
       let pct=Math.max(50,Math.min(90,Number(downPct&&downPct.value)||50));
       let ant=Math.round(price*(pct/100));
 
       if(fromAmt){
-        const entered=Number(downAmt&&downAmt.value)||0;
+        const entered=parseMoneyInt(downAmt&&downAmt.value,cur);
         if(price>0&&entered<minAnt){
           ant=minAnt;
           pct=50;
-          if(downAmt)downAmt.value=ant;
+          if(downAmt)downAmt.value=fmtInput(ant);
           if(downPct)downPct.value=50;
           if(minHint){minHint.textContent='Mínimo permitido: 50% ('+fmt(minAnt,cur)+').';minHint.classList.add('is-warn')}
         }else{
           ant=Math.min(price,entered);
           pct=price>0?Math.max(50,Math.round((ant/price)*100)):50;
+          if(downAmt)downAmt.value=fmtInput(ant);
           if(downPct)downPct.value=Math.min(90,pct);
           if(minHint){minHint.textContent='El anticipo parte desde el 50% del valor de la unidad.';minHint.classList.remove('is-warn')}
         }
       }else{
-        if(downAmt)downAmt.value=price>0?ant:'';
+        if(downAmt)downAmt.value=fmtInput(ant);
         if(minHint){minHint.textContent='El anticipo parte desde el 50% del valor de la unidad.';minHint.classList.remove('is-warn')}
       }
 
       const saldo=Math.max(0,price-ant);
-      const pctTotal=RATES[mod]*(plazo/12);
-      const cuota=price>0?Math.round((saldo*(1+pctTotal/100))/plazo):0;
-      return{price,ant,pct,saldo,cuota,pctTotal};
+      const pctTotal=Math.round(RATES[mod]*(plazo/12)*100)/100;
+      const totalFinanciado=price>0?Math.round(saldo*(1+pctTotal/100)):0;
+      const cuota=price>0?Math.round(totalFinanciado/plazo):0;
+      return{price,ant,pct,saldo,cuota,pctTotal,totalFinanciado};
     }
     function renderBreakdown(st){
       if(!breakdown)return;
@@ -472,6 +498,8 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
         `<div class="pub-cot__bd-item"><span>Anticipo (${st.pct}%)</span><b>${fmt(st.ant,cur)}</b></div>`+
         `<div class="pub-cot__bd-item"><span>Saldo a financiar</span><b>${fmt(st.saldo,cur)}</b></div>`+
         `<div class="pub-cot__bd-item"><span>Modalidad y tasa</span><b>${modTxt}</b></div>`+
+        `<div class="pub-cot__bd-item"><span>Recargo aplicado (${plazo} ctas)</span><b>+${fmtPct(st.pctTotal)}%</b></div>`+
+        `<div class="pub-cot__bd-item"><span>Total estimado a financiar</span><b>${fmt(st.totalFinanciado,cur)}</b></div>`+
         `<div class="pub-cot__bd-item pub-cot__bd-item--hi"><span>${plazo} cuotas estimadas</span><b>${fmt(st.cuota,cur)} / mes</b></div>`;
     }
     function recalc(fromAmt){
@@ -492,7 +520,7 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
 
       if(resAnt)resAnt.textContent=fmt(st.ant,cur);
       if(resSal)resSal.textContent=fmt(st.saldo,cur);
-      if(resMod)resMod.textContent=`Modalidad ${modTxt} · ${plazo} cuotas`;
+      if(resMod)resMod.textContent=`Modalidad ${modTxt} · ${plazo} cuotas (+${fmtPct(st.pctTotal)}%)`;
       if(resCuota)resCuota.textContent=hasQuoted?(fmt(st.cuota,cur)+' / mes'):'Tocá COTIZAR para ver tu cuota';
       if(hasQuoted)renderBreakdown(st);
     }
@@ -502,19 +530,17 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
       const p=priceOf(v);
       cur=p.cur;
       if(curLbl)curLbl.textContent=cur;
-      if(p.val>0){
-        priceInp.value=p.val;
-        priceInp.readOnly=false;
-      }else{
-        priceInp.readOnly=false;
-        priceInp.value=DEFAULT_REF_PRICE;
-      }
+      priceInp.readOnly=false;
+      priceInp.value=fmtInput(p.val>0?p.val:DEFAULT_REF_PRICE);
       downPct.value=50;
       recalc(false);
     }
 
     if(vehSel)vehSel.addEventListener('change',applyVehicle);
-    if(priceInp)priceInp.addEventListener('input',()=>recalc(false));
+    if(priceInp){
+      priceInp.addEventListener('input',()=>recalc(false));
+      priceInp.addEventListener('blur',()=>{priceInp.value=fmtInput(parseMoneyInt(priceInp.value,cur));recalc(false)});
+    }
     if(downPct)downPct.addEventListener('input',()=>recalc(false));
     if(downAmt)downAmt.addEventListener('change',()=>recalc(true));
     if(modsWrap)modsWrap.addEventListener('click',e=>{
@@ -535,7 +561,7 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
       if(resCuota&&st.price>0)resCuota.textContent=fmt(st.cuota,cur)+' / mes';
       renderBreakdown(st);
     });
-    if(priceInp&&!priceInp.value)priceInp.value=DEFAULT_REF_PRICE;
+    if(priceInp&&!priceInp.value)priceInp.value=fmtInput(DEFAULT_REF_PRICE);
     recalc(false);
 
     return{
@@ -557,6 +583,6 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
   window.SMGCatalog={refresh(){cars=[...document.querySelectorAll('#cars .car')];cars.forEach(c=>io.observe(c));render(false)}};
 </script>
 <script src="firebase-config.js?v=20261211"></script>
-<script src="catalog-live.js?v=20261223"></script>
+<script src="catalog-live.js?v=20261223b"></script>
 </body>
 </html>

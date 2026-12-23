@@ -1,6 +1,7 @@
 :root{--red:#DE030D;--red-d:#b5020a;--black:#0d0d0f;--ink:#1a1a1d;--grey:#f1f1f3;--muted:#6b6b72;--white:#fff;
 --g1:#0a5a3c;--g2:#0e7a4f;--y:#ffc90e}
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:80px}
 body{font-family:'Satoshi',system-ui,sans-serif;color:var(--ink);background:var(--white);line-height:1.65;font-size:16px}
 img{max-width:100%;display:block}

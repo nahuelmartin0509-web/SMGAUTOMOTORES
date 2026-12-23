@@ -20,6 +20,28 @@
 
   const COT_RATES = { uva: 25, fijo: 55 };
   const fmtMoney = (val, cur) => (cur === 'USD' ? 'US$ ' : '$ ') + nf.format(Math.round(val));
+  function parseMoneyInt(raw, cur) {
+    if (raw == null || raw === '') return 0;
+    let n = 0;
+    if (typeof raw === 'number') {
+      n = Math.round(raw);
+    } else {
+      let s = String(raw).trim().replace(/[^\d.,]/g, '');
+      if (!s) return 0;
+      if (/,\d{1,2}$/.test(s)) {
+        s = s.replace(/\./g, '').replace(',', '.');
+        n = Math.round(parseFloat(s));
+      } else if (/\.\d{1,2}$/.test(s) && !/\.\d{3}\./.test(s)) {
+        s = s.replace(/,/g, '');
+        n = Math.round(parseFloat(s));
+      } else {
+        n = Math.round(Number(s.replace(/[.,]/g, '')));
+      }
+    }
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    const maxCap = cur === 'USD' ? 250000 : 180000000;
+    return Math.min(n, maxCap);
+  }
   function calcPublicQuote(price, pctDown, mod, plazo) {
     const safeDown = Math.max(50, Math.min(90, Number(pctDown) || 50));
     const anticipo = Math.round(price * (safeDown / 100));
@@ -48,8 +70,11 @@
   function card(c, idx) {
     const reservado = c.estado === 'senado', titulo = esc(c.titulo || '');
     const fullName = ((c.titulo || c.marca || '') + (c.anio ? ' ' + c.anio : '')).trim();
-    const rawPrice = Number(c.listaARS) > 0 ? Number(c.listaARS) : (Number(c.listaUSD) > 0 ? Number(c.listaUSD) : (Number(c.precio) > 0 ? Number(c.precio) : 0));
-    const currency = Number(c.listaARS) > 0 ? 'ARS' : (Number(c.listaUSD) > 0 ? 'USD' : 'ARS');
+    const arsVal = parseMoneyInt(c.listaARS, 'ARS');
+    const usdVal = parseMoneyInt(c.listaUSD, 'USD');
+    const priVal = parseMoneyInt(c.precio, 'ARS');
+    const rawPrice = arsVal > 0 ? arsVal : (usdVal > 0 ? usdVal : priVal);
+    const currency = arsVal > 0 ? 'ARS' : (usdVal > 0 ? 'USD' : 'ARS');
     const priceAttrs = rawPrice > 0 ? ` data-value="${rawPrice}" data-currency="${currency}"` : '';
     const tag = reservado ? '<span class="tag tag--res">Reservado / Señado</span>'
       : (c.etiqueta ? `<span class="tag">${esc(c.etiqueta)}</span>` : '');
