@@ -7,7 +7,7 @@
 <meta name="description" content="SMG Automotores: compra, venta, permutas, consignaciones y financiación de autos usados y 0km en Lavalle 2219, San Miguel de Tucumán.">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261211">
+<link rel="stylesheet" href="styles.css?v=20261223">
 <!-- Meta Pixel Code -->
 <script>
 !function(f,b,e,v,n,t,s)
@@ -130,6 +130,73 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
     </div>
     <div class="more"><button class="btn btn--red btn--more" id="moreBtn">Ver más</button></div>
     <p class="empty" id="empty">No hay unidades en esta categoría por el momento. <a href="https://wa.me/5493815847982" target="_blank" rel="noopener">Consultanos por WhatsApp</a>.</p>
+  </div>
+</section>
+
+<section class="pub-cot" id="cotizador" aria-label="Cotizador rápido">
+  <div class="container">
+    <div class="pub-cot__card">
+      <div class="pub-cot__head">
+        <div>
+          <span class="eyebrow">Simulador rápido</span>
+          <h2>Calculá tu financiación</h2>
+          <p class="pub-cot__sub">Elegí una unidad del catálogo y simulá tus cuotas en <strong>UVA</strong> o <strong>FIJO</strong> con anticipo mínimo del 50%. Lavalle 2219 · San Miguel de Tucumán.</p>
+        </div>
+        <div class="pub-cot__mods" id="pubCotMods" role="group" aria-label="Modalidad de financiación">
+          <button type="button" class="pub-cot__mod is-on" data-mod="uva">UVA <span>25% anual</span></button>
+          <button type="button" class="pub-cot__mod" data-mod="fijo">FIJO <span>55% anual</span></button>
+        </div>
+      </div>
+
+      <div class="pub-cot__grid">
+        <div class="pub-cot__fields">
+          <label class="pub-cot__field">
+            <span>Vehículo del catálogo</span>
+            <select id="pubCotVeh">
+              <option value="">Cargando unidades…</option>
+            </select>
+          </label>
+          <div class="pub-cot__row">
+            <label class="pub-cot__field" id="pubCotPriceWrap">
+              <span>Valor de la unidad (<em id="pubCotCurLbl">ARS</em>)</span>
+              <input type="number" id="pubCotPrice" min="0" step="any" placeholder="Ingresá un valor de referencia">
+            </label>
+            <label class="pub-cot__field">
+              <span>Anticipo (mínimo 50%)</span>
+              <input type="number" id="pubCotDownAmt" min="0" step="any" placeholder="0">
+            </label>
+          </div>
+          <div class="pub-cot__slider-wrap">
+            <div class="pub-cot__slider-info">
+              <span>Porcentaje de anticipo: <strong id="pubCotDownPctLbl">50%</strong></span>
+              <span id="pubCotMinHint" class="pub-cot__hint">El anticipo parte desde el 50% del valor de la unidad.</span>
+            </div>
+            <input type="range" id="pubCotDownPct" min="50" max="90" step="5" value="50">
+          </div>
+          <div class="pub-cot__plazos-wrap">
+            <span class="pub-cot__lbl">Plazo orientativo</span>
+            <div class="pub-cot__plazos" id="pubCotPlazos" role="group" aria-label="Plazo en cuotas">
+              <button type="button" class="pub-cot__plazo" data-plazo="12">12 cuotas</button>
+              <button type="button" class="pub-cot__plazo" data-plazo="18">18 cuotas</button>
+              <button type="button" class="pub-cot__plazo is-on" data-plazo="24">24 cuotas</button>
+              <button type="button" class="pub-cot__plazo" data-plazo="36">36 cuotas</button>
+              <button type="button" class="pub-cot__plazo" data-plazo="42">42 cuotas</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pub-cot__summary">
+          <div class="pub-cot__sum-row"><span>Anticipo (<b id="pubCotResPct">50%</b>)</span><strong id="pubCotResAnt">—</strong></div>
+          <div class="pub-cot__sum-row"><span>Saldo a financiar</span><strong id="pubCotResSal">—</strong></div>
+          <div class="pub-cot__sum-main">
+            <small id="pubCotResMod">Cuota orientativa (UVA · 24 cuotas)</small>
+            <strong id="pubCotResCuota">Consultá por WhatsApp</strong>
+          </div>
+          <p class="pub-cot__note" id="pubCotNote">Valores orientativos sujetos a aprobación crediticia en sucursal.</p>
+          <a class="btn btn--red btn--block btn--wa" id="pubCotWaBtn" href="https://wa.me/5493815847982?text=Hola%20SMG%20Automotores%2C%20quiero%20consultar%20por%20financiaci%C3%B3n" target="_blank" rel="noopener">Consultar por WhatsApp</a>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -319,6 +386,7 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
     if(link.closest('.wa-float'))source='flotante';
     else if(link.closest('header.header'))source='header';
     else if(link.closest('section.hero'))source='hero';
+    else if(link.closest('#cotizador'))source='cotizador';
     else if(link.closest('#financiacion'))source='financiacion';
     else if(link.closest('footer.footer'))source='footer';
     else if(link.closest('#catalogo'))source='catalogo';
@@ -332,9 +400,146 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
   document.querySelectorAll('.about__text,.card-s,.finance-cta__in,.rev,.qa,.map,.sec-head:not(.reveal)').forEach(e=>e.classList.add('reveal'));
   document.querySelectorAll('.reveal').forEach((el,i)=>{el.style.transitionDelay=(i%3)*90+'ms';io.observe(el)});
   /* Catálogo en vivo (Firestore): catalog-live.js reemplaza las tarjetas y llama a refresh() */
+  /* Cotizador rápido público (debajo del catálogo) */
+  window.SMGPublicCotizador=(function(){
+    const vehSel=document.getElementById('pubCotVeh'),priceInp=document.getElementById('pubCotPrice'),curLbl=document.getElementById('pubCotCurLbl');
+    const downAmt=document.getElementById('pubCotDownAmt'),downPct=document.getElementById('pubCotDownPct'),downPctLbl=document.getElementById('pubCotDownPctLbl');
+    const minHint=document.getElementById('pubCotMinHint'),modsWrap=document.getElementById('pubCotMods'),plazosWrap=document.getElementById('pubCotPlazos');
+    const resPct=document.getElementById('pubCotResPct'),resAnt=document.getElementById('pubCotResAnt'),resSal=document.getElementById('pubCotResSal');
+    const resMod=document.getElementById('pubCotResMod'),resCuota=document.getElementById('pubCotResCuota'),waBtn=document.getElementById('pubCotWaBtn');
+    const nfPub=new Intl.NumberFormat('es-AR');
+    let vehicles=[],mod='uva',plazo=24,cur='ARS';
+    const RATES={uva:25,fijo:55};
+    const fmt=(v,c)=>(c==='USD'?'US$ ':'$ ')+nfPub.format(Math.round(v));
+
+    function getSelectedVehicle(){
+      const id=vehSel?vehSel.value:'';
+      return vehicles.find(v=>v.id===id)||null;
+    }
+    function priceOf(v){
+      if(!v)return{val:0,cur:'ARS'};
+      if(Number(v.listaARS)>0)return{val:Number(v.listaARS),cur:'ARS'};
+      if(Number(v.listaUSD)>0)return{val:Number(v.listaUSD),cur:'USD'};
+      if(Number(v.precio)>0)return{val:Number(v.precio),cur:'ARS'};
+      return{val:0,cur:'ARS'};
+    }
+    function recalc(fromAmt){
+      if(!priceInp||!downAmt||!downPct)return;
+      const price=Math.max(0,Number(priceInp.value)||0);
+      const minAnt=Math.round(price*0.5);
+      let pct=Math.max(50,Math.min(90,Number(downPct.value)||50));
+      let ant=Math.round(price*(pct/100));
+
+      if(fromAmt){
+        const entered=Number(downAmt.value)||0;
+        if(price>0&&entered<minAnt){
+          ant=minAnt;
+          pct=50;
+          downAmt.value=ant;
+          downPct.value=50;
+          if(minHint){minHint.textContent='Mínimo permitido: 50% ('+fmt(minAnt,cur)+').';minHint.classList.add('is-warn')}
+        }else{
+          ant=Math.min(price,entered);
+          pct=price>0?Math.max(50,Math.round((ant/price)*100)):50;
+          downPct.value=Math.min(90,pct);
+          if(minHint){minHint.textContent='El anticipo parte desde el 50% del valor de la unidad.';minHint.classList.remove('is-warn')}
+        }
+      }else{
+        downAmt.value=price>0?ant:'';
+        if(minHint){minHint.textContent='El anticipo parte desde el 50% del valor de la unidad.';minHint.classList.remove('is-warn')}
+      }
+
+      if(downPctLbl)downPctLbl.textContent=pct+'%';
+      if(resPct)resPct.textContent=pct+'%';
+      const v=getSelectedVehicle();
+      const vehName=v?((v.titulo||v.marca||'')+(v.anio?' '+v.anio:'')).trim():'Vehículo a consultar';
+      const modTxt=mod==='fijo'?'FIJO (55% anual)':'UVA (25% anual)';
+
+      if(!(price>0)){
+        if(resAnt)resAnt.textContent='—';
+        if(resSal)resSal.textContent='—';
+        if(resMod)resMod.textContent='Modalidad '+modTxt+' · '+plazo+' cuotas';
+        if(resCuota)resCuota.textContent='Consultá por WhatsApp';
+        if(waBtn){
+          const msg=v?`Hola SMG Automotores, quiero consultar el precio y financiación (${modTxt}, anticipo desde 50% en ${plazo} cuotas) para ${vehName}.`:'Hola SMG Automotores, quiero consultar por financiación (UVA o FIJO, anticipo desde 50%).';
+          waBtn.href='https://wa.me/5493815847982?text='+encodeURIComponent(msg);
+        }
+        return;
+      }
+
+      const saldo=Math.max(0,price-ant);
+      const pctTotal=RATES[mod]*(plazo/12);
+      const cuota=Math.round((saldo*(1+pctTotal/100))/plazo);
+      if(resAnt)resAnt.textContent=fmt(ant,cur);
+      if(resSal)resSal.textContent=fmt(saldo,cur);
+      if(resMod)resMod.textContent=`Cuota orientativa (${mod==='fijo'?'FIJO':'UVA'} · ${plazo} cuotas)`;
+      if(resCuota)resCuota.textContent=fmt(cuota,cur);
+      if(waBtn){
+        const msg=[
+          `Hola SMG Automotores, quiero consultar financiación para: ${vehName}.`,
+          `• Precio de referencia: ${fmt(price,cur)}`,
+          `• Modalidad: ${modTxt}`,
+          `• Anticipo (${pct}%): ${fmt(ant,cur)}`,
+          `• Saldo estimado: ${fmt(saldo,cur)}`,
+          `• Plazo: ${plazo} cuotas orientativas de ${fmt(cuota,cur)}`
+        ].join('\n');
+        waBtn.href='https://wa.me/5493815847982?text='+encodeURIComponent(msg);
+      }
+    }
+
+    function applyVehicle(){
+      const v=getSelectedVehicle();
+      const p=priceOf(v);
+      cur=p.cur;
+      if(curLbl)curLbl.textContent=cur;
+      if(p.val>0){
+        priceInp.value=p.val;
+        priceInp.readOnly=true;
+      }else{
+        priceInp.readOnly=false;
+        if(v)priceInp.value='';
+      }
+      downPct.value=50;
+      recalc(false);
+    }
+
+    if(vehSel)vehSel.addEventListener('change',applyVehicle);
+    if(priceInp)priceInp.addEventListener('input',()=>recalc(false));
+    if(downPct)downPct.addEventListener('input',()=>recalc(false));
+    if(downAmt)downAmt.addEventListener('change',()=>recalc(true));
+    if(modsWrap)modsWrap.addEventListener('click',e=>{
+      const b=e.target.closest('.pub-cot__mod');if(!b)return;
+      mod=b.dataset.mod||'uva';
+      modsWrap.querySelectorAll('.pub-cot__mod').forEach(x=>x.classList.toggle('is-on',x===b));
+      recalc(false);
+    });
+    if(plazosWrap)plazosWrap.addEventListener('click',e=>{
+      const b=e.target.closest('.pub-cot__plazo');if(!b)return;
+      plazo=Number(b.dataset.plazo)||24;
+      plazosWrap.querySelectorAll('.pub-cot__plazo').forEach(x=>x.classList.toggle('is-on',x===b));
+      recalc(false);
+    });
+    recalc(false);
+
+    return{
+      setVehicles(list){
+        vehicles=Array.isArray(list)?list:[];
+        if(!vehSel)return;
+        const prev=vehSel.value;
+        vehSel.innerHTML='<option value="">Elegí un vehículo o ingresá un valor…</option>'+vehicles.map(v=>{
+          const name=((v.titulo||v.marca||'')+(v.anio?' ('+v.anio+')':'')).trim();
+          const p=priceOf(v);
+          const pTxt=p.val>0?' · '+fmt(p.val,p.cur):'';
+          return `<option value="${String(v.id).replace(/"/g,'&quot;')}">${name.replace(/</g,'&lt;')}${pTxt}</option>`;
+        }).join('');
+        if(prev&&vehicles.some(v=>v.id===prev))vehSel.value=prev;
+        applyVehicle();
+      }
+    };
+  })();
   window.SMGCatalog={refresh(){cars=[...document.querySelectorAll('#cars .car')];cars.forEach(c=>io.observe(c));render(false)}};
 </script>
 <script src="firebase-config.js?v=20261211"></script>
-<script src="catalog-live.js?v=20261211"></script>
+<script src="catalog-live.js?v=20261223"></script>
 </body>
 </html>

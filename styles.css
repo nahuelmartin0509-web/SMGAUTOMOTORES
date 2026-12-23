@@ -319,3 +319,77 @@ h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.2rem}
 .cat-error p{color:var(--muted);margin:0}
 .cat-error .btn{display:inline-block;margin:0 .3rem}
 @media(max-width:720px){.car-skel{border-radius:14px}.car-skel__img{aspect-ratio:1/1}.car-skel__body{padding:.8rem}}
+
+/* ===== Minicotizador en tarjeta del catálogo ===== */
+.car__cot-empty{margin:0;font-size:.76rem;color:var(--muted);font-weight:500;line-height:1.3}
+.car__cot{background:var(--grey);border:1px solid #e4e4e8;border-radius:12px;padding:.75rem .8rem;display:flex;flex-direction:column;gap:.55rem}
+.car__cot-top{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem;flex-wrap:wrap}
+.car__cot-price{font-size:1.02rem;font-weight:900;color:var(--ink)}
+.car__cot-min{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--red)}
+.car__cot-row{display:flex;gap:.45rem;align-items:center}
+.car__cot-mods{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#e5e5ea;padding:2px;border-radius:8px;flex:1}
+.car__cot-mode{border:0;background:transparent;padding:.34rem .4rem;border-radius:6px;font:700 .72rem 'Satoshi',sans-serif;color:var(--muted);cursor:pointer;transition:.15s}
+.car__cot-mode.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.car__cot-plazo{border:1px solid #d4d4dc;background:#fff;border-radius:8px;padding:.34rem .45rem;font:700 .72rem 'Satoshi',sans-serif;color:var(--ink);outline:none;cursor:pointer}
+.car__cot-slider-lbl{display:flex;flex-direction:column;gap:.25rem;font-size:.72rem;color:var(--muted)}
+.car__cot-slider-lbl b{color:var(--ink)}
+.car__cot-range{width:100%;accent-color:var(--red);cursor:pointer;margin:0}
+.car__cot-res{display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;border-top:1px solid #dedee4;padding-top:.45rem;font-size:.74rem;color:var(--muted)}
+.car__cot-res b{color:var(--ink);font-weight:800}
+@media(max-width:720px){
+  .car__cot-empty{font-size:.64rem}
+  .car__cot{padding:.5rem .55rem;gap:.4rem;border-radius:10px}
+  .car__cot-price{font-size:.82rem}
+  .car__cot-min{font-size:.58rem}
+  .car__cot-row{flex-direction:column;align-items:stretch;gap:.35rem}
+  .car__cot-mode,.car__cot-plazo{font-size:.64rem;padding:.28rem .3rem}
+  .car__cot-slider-lbl{font-size:.62rem}
+  .car__cot-res{flex-direction:column;gap:.15rem;font-size:.64rem;padding-top:.35rem}
+}
+
+/* ===== Barra/Sección compacta de cotizador público (debajo del catálogo) ===== */
+.pub-cot{padding:0 0 4.5rem;background:var(--grey)}
+.pub-cot__card{background:#fff;border-radius:18px;padding:2rem;box-shadow:0 10px 34px rgba(0,0,0,.07);border-top:4px solid var(--red)}
+.pub-cot__head{display:flex;justify-content:space-between;align-items:flex-end;gap:1.5rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.pub-cot__head h2{margin-bottom:.35rem;font-size:clamp(1.4rem,2.6vw,2rem)}
+.pub-cot__sub{margin:0;color:var(--muted);font-size:.94rem;max-width:600px}
+.pub-cot__mods{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--grey);padding:4px;border-radius:12px}
+.pub-cot__mod{border:0;background:transparent;padding:.65rem 1.15rem;border-radius:9px;font:700 .84rem 'Satoshi',sans-serif;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:.4rem;transition:.15s}
+.pub-cot__mod span{font-size:.7rem;font-weight:500;opacity:.8}
+.pub-cot__mod.is-on{background:var(--black);color:#fff}
+.pub-cot__grid{display:grid;grid-template-columns:1.2fr .8fr;gap:1.8rem;align-items:stretch}
+.pub-cot__fields{display:flex;flex-direction:column;gap:1rem}
+.pub-cot__row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.pub-cot__field{display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.pub-cot__field>span,.pub-cot__lbl{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.pub-cot__field em{font-style:normal}
+.pub-cot__field select,.pub-cot__field input{width:100%;background:var(--grey);border:1.5px solid #dcdce2;border-radius:10px;padding:.72rem .9rem;font:600 .95rem 'Satoshi',sans-serif;color:var(--ink);outline:none;transition:.15s}
+.pub-cot__field select:focus,.pub-cot__field input:focus{border-color:var(--red);background:#fff}
+.pub-cot__field input[readonly]{background:#ececf1;color:var(--ink)}
+.pub-cot__slider-wrap{background:var(--grey);border-radius:12px;padding:.85rem 1rem;display:flex;flex-direction:column;gap:.45rem}
+.pub-cot__slider-info{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;font-size:.82rem}
+.pub-cot__hint{font-size:.74rem;color:var(--muted);font-weight:500}
+.pub-cot__hint.is-warn{color:var(--red);font-weight:700}
+.pub-cot__slider-wrap input[type=range]{width:100%;accent-color:var(--red);cursor:pointer}
+.pub-cot__plazos-wrap{display:flex;flex-direction:column;gap:.45rem}
+.pub-cot__plazos{display:flex;flex-wrap:wrap;gap:.5rem}
+.pub-cot__plazo{border:1.5px solid #dcdce2;background:#fff;border-radius:10px;padding:.55rem .95rem;font:700 .82rem 'Satoshi',sans-serif;color:var(--ink);cursor:pointer;transition:.15s}
+.pub-cot__plazo:hover{border-color:var(--red)}
+.pub-cot__plazo.is-on{background:var(--red);border-color:var(--red);color:#fff}
+.pub-cot__summary{background:var(--black);color:#fff;border-radius:14px;padding:1.4rem;display:flex;flex-direction:column;justify-content:space-between;gap:.9rem}
+.pub-cot__sum-row{display:flex;justify-content:space-between;align-items:baseline;font-size:.88rem;color:#c9c9cf;border-bottom:1px solid #242429;padding-bottom:.55rem}
+.pub-cot__sum-row strong{color:#fff;font-weight:800}
+.pub-cot__sum-main{display:flex;flex-direction:column;gap:.25rem;padding:.35rem 0}
+.pub-cot__sum-main small{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#a0a0aa}
+.pub-cot__sum-main strong{font-size:clamp(1.45rem,2.6vw,2rem);font-weight:900;color:#fff;line-height:1.1}
+.pub-cot__note{margin:0;font-size:.74rem;color:#9a9aa4;line-height:1.35}
+.pub-cot__summary .btn{border-radius:12px;padding:.95rem 1rem}
+@media(max-width:900px){.pub-cot__grid{grid-template-columns:1fr}}
+@media(max-width:600px){
+  .pub-cot{padding:0 0 3rem}
+  .pub-cot__card{padding:1.2rem}
+  .pub-cot__row{grid-template-columns:1fr}
+  .pub-cot__mods{width:100%}
+  .pub-cot__mod{justify-content:center;padding:.55rem .5rem;font-size:.78rem}
+  .pub-cot__plazo{flex:1 1 auto;text-align:center;padding:.5rem .6rem;font-size:.76rem}
+}
