@@ -383,6 +383,13 @@ h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.2rem}
 .pub-cot__sum-main small{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#a0a0aa}
 .pub-cot__sum-main strong{font-size:clamp(1.45rem,2.6vw,2rem);font-weight:900;color:#fff;line-height:1.1}
 .pub-cot__note{margin:0;font-size:.74rem;color:#9a9aa4;line-height:1.35}
+.pub-cot__breakdown{background:#17171c;border:1px solid #2b2b33;border-left:3px solid var(--red);border-radius:10px;padding:.8rem .95rem;display:flex;flex-direction:column;gap:.45rem}
+.pub-cot__bd-title{font-size:.78rem;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.05em;padding-bottom:.35rem;border-bottom:1px solid #282830}
+.pub-cot__bd-item{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;font-size:.82rem;color:#c9c9cf}
+.pub-cot__bd-item b{color:#fff;font-weight:700}
+.pub-cot__bd-item--hi{border-top:1px solid #282830;padding-top:.4rem;margin-top:.1rem;font-size:.88rem;color:#fff}
+.pub-cot__bd-item--hi b{color:#ff5a62;font-weight:900;font-size:.98rem}
+.pub-cot__bd-empty{font-size:.82rem;color:#c9c9cf}
 .pub-cot__summary .btn{border-radius:12px;padding:.95rem 1rem}
 @media(max-width:900px){.pub-cot__grid{grid-template-columns:1fr}}
 @media(max-width:600px){
