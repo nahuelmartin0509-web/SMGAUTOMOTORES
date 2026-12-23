@@ -996,7 +996,13 @@ settings             tc (tipo de cambio ARS/USD)
     $('#rolePill').textContent = session.role === 'admin' ? 'Administrador' : 'Vendedor / Gestoría';
     $('#tcInput').readOnly = session.role !== 'admin';
     setView('inventory');
-    load().then(() => { if (isAdmin() && !S.settings.fotosV2) runPhotoMigration(true).catch(() => { }); });
+    load().then(() => {
+      if (!isAdmin()) return;
+      if (!S.settings.fotosV2) runPhotoMigration(true).catch(() => { });
+      if (!S.settings.preciosPublicosV1) {
+        Db.resyncCatalog().then(() => Db.saveSettings({ preciosPublicosV1: true })).catch(() => { });
+      }
+    });
   }
   function resetUI() {
     S.user = null; S.vehicles = []; S.reservations = []; S.receivables = [];

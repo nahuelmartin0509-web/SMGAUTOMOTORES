@@ -445,6 +445,7 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
     }
     function priceOf(v){
       if(!v)return{val:0,cur:'ARS'};
+      const pv=parseMoneyInt(v.precioVenta,v.moneda||'ARS');if(pv>0)return{val:pv,cur:v.moneda==='USD'?'USD':'ARS'};
       const a=parseMoneyInt(v.listaARS,'ARS');if(a>0)return{val:a,cur:'ARS'};
       const u=parseMoneyInt(v.listaUSD,'USD');if(u>0)return{val:u,cur:'USD'};
       const p=parseMoneyInt(v.precio,'ARS');if(p>0)return{val:p,cur:'ARS'};
@@ -583,6 +584,6 @@ src="https://www.facebook.com/tr?id=1727123538814957&ev=PageView&noscript=1"
   window.SMGCatalog={refresh(){cars=[...document.querySelectorAll('#cars .car')];cars.forEach(c=>io.observe(c));render(false)}};
 </script>
 <script src="firebase-config.js?v=20261211"></script>
-<script src="catalog-live.js?v=20261223b"></script>
+<script src="catalog-live.js?v=20261223d"></script>
 </body>
 </html>

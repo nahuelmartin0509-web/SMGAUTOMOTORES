@@ -61,10 +61,15 @@
    *  La galería completa va aparte en `galeria/{id}` y se carga bajo demanda, para que el listado pese pocos KB. */
   function toPublic(v) {
     if (PUBLIC_STATES.indexOf(v.estado) < 0) return null;
+    const ars = Math.round(Number(v.listaARS) || 0);
+    const usd = Math.round(Number(v.listaUSD) || 0);
+    const precioVenta = ars > 0 ? ars : (usd > 0 ? usd : 0);
+    const moneda = ars > 0 ? 'ARS' : (usd > 0 ? 'USD' : 'ARS');
     return {
       marca: v.marca || '', titulo: publicTitle(v), categoria: v.categoria || 'sedan',
       anio: v.anio || '', km: v.km || 0, foto: v.foto || '', nfotos: v.nfotos || 0, etiqueta: v.etiqueta || '', extra: v.extra || '',
-      estado: v.estado, orden: v.orden || 0
+      estado: v.estado, orden: v.orden || 0,
+      precioVenta: precioVenta, moneda: moneda
     };
   }
 

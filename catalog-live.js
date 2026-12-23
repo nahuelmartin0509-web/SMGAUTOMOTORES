@@ -70,11 +70,12 @@
   function card(c, idx) {
     const reservado = c.estado === 'senado', titulo = esc(c.titulo || '');
     const fullName = ((c.titulo || c.marca || '') + (c.anio ? ' ' + c.anio : '')).trim();
+    const pv = parseMoneyInt(c.precioVenta, c.moneda || 'ARS');
     const arsVal = parseMoneyInt(c.listaARS, 'ARS');
     const usdVal = parseMoneyInt(c.listaUSD, 'USD');
     const priVal = parseMoneyInt(c.precio, 'ARS');
-    const rawPrice = arsVal > 0 ? arsVal : (usdVal > 0 ? usdVal : priVal);
-    const currency = arsVal > 0 ? 'ARS' : (usdVal > 0 ? 'USD' : 'ARS');
+    const rawPrice = pv > 0 ? pv : (arsVal > 0 ? arsVal : (usdVal > 0 ? usdVal : priVal));
+    const currency = pv > 0 ? (c.moneda === 'USD' ? 'USD' : 'ARS') : (arsVal > 0 ? 'ARS' : (usdVal > 0 ? 'USD' : 'ARS'));
     const priceAttrs = rawPrice > 0 ? ` data-value="${rawPrice}" data-currency="${currency}"` : '';
     const tag = reservado ? '<span class="tag tag--res">Reservado / Señado</span>'
       : (c.etiqueta ? `<span class="tag">${esc(c.etiqueta)}</span>` : '');
@@ -249,7 +250,7 @@
   });
 
   function render(list) {
-    const sig = JSON.stringify(list.map(c => [c.id, c.estado, c.foto && c.foto.length, c.nfotos, c.titulo, c.anio, c.km, c.etiqueta, c.extra, c.categoria, c.orden, c.listaARS, c.listaUSD, c.precio]));
+    const sig = JSON.stringify(list.map(c => [c.id, c.estado, c.foto && c.foto.length, c.nfotos, c.titulo, c.anio, c.km, c.etiqueta, c.extra, c.categoria, c.orden, c.precioVenta, c.moneda, c.listaARS, c.listaUSD, c.precio]));
     if (sig === lastSig && rendered) return;
     lastSig = sig; rendered = true;
     wrap.innerHTML = list.map(card).join('');
