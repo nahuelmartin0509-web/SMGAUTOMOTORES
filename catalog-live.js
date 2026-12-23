@@ -250,6 +250,8 @@
   });
 
   function render(list) {
+    const withPrice = list.filter(c => parseMoneyInt(c.precioVenta, c.moneda || 'ARS') > 0 || parseMoneyInt(c.listaARS, 'ARS') > 0 || parseMoneyInt(c.listaUSD, 'USD') > 0 || parseMoneyInt(c.precio, 'ARS') > 0).length;
+    console.log('[SMG Catálogo]', list.length, 'unidades leídas de catalogo,', withPrice, 'con precio.');
     const sig = JSON.stringify(list.map(c => [c.id, c.estado, c.foto && c.foto.length, c.nfotos, c.titulo, c.anio, c.km, c.etiqueta, c.extra, c.categoria, c.orden, c.precioVenta, c.moneda, c.listaARS, c.listaUSD, c.precio]));
     if (sig === lastSig && rendered) return;
     lastSig = sig; rendered = true;
