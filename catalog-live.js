@@ -104,7 +104,7 @@
             <option value="18">18 ctas</option>
             <option value="24" selected>24 ctas</option>
             <option value="36">36 ctas</option>
-            <option value="42">42 ctas</option>
+            <option value="48">48 ctas</option>
           </select>
         </div>
         <label class="car__cot-slider-lbl">
