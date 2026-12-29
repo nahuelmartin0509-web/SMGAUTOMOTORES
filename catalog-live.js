@@ -18,7 +18,6 @@
 
   const slide = (src, alt, lazy) => `<img src="${esc(src)}" alt="${alt}" ${lazy ? 'loading="lazy"' : ''} decoding="async" draggable="false">`;
 
-  const COT_RATES = { uva: 25, fijo: 55 };
   const fmtMoney = (val, cur) => (cur === 'USD' ? 'US$ ' : '$ ') + nf.format(Math.round(val));
   function parseMoneyInt(raw, cur) {
     if (raw == null || raw === '') return 0;
@@ -42,29 +41,9 @@
     const maxCap = cur === 'USD' ? 250000 : 180000000;
     return Math.min(n, maxCap);
   }
-  function calcPublicQuote(price, pctDown, mod, plazo) {
-    const safeDown = Math.max(50, Math.min(90, Number(pctDown) || 50));
-    const anticipo = Math.round(price * (safeDown / 100));
-    const saldo = Math.max(0, price - anticipo);
-    const rateAnnual = COT_RATES[mod] || COT_RATES.uva;
-    const pctTotal = rateAnnual * (plazo / 12);
-    const cuota = Math.round((saldo * (1 + pctTotal / 100)) / plazo);
-    return { safeDown, anticipo, saldo, cuota, pctTotal };
-  }
-  function buildCardWaUrl(title, price, cur, mod, q, plazo) {
-    if (!(price > 0)) {
-      return 'https://wa.me/5493815847982?text=' + encodeURIComponent('Hola SMG Automotores, quiero consultar por el ' + title);
-    }
-    const modLabel = mod === 'fijo' ? 'FIJO (55% anual)' : 'UVA (25% anual)';
-    const msg = [
-      `Hola SMG Automotores, quiero consultar por el ${title}.`,
-      `• Precio: ${fmtMoney(price, cur)}`,
-      `• Modalidad: ${modLabel}`,
-      `• Anticipo (${q.safeDown}%): ${fmtMoney(q.anticipo, cur)}`,
-      `• Saldo estimado: ${fmtMoney(q.saldo, cur)}`,
-      `• Plazo: ${plazo} cuotas orientativas de ${fmtMoney(q.cuota, cur)}`
-    ].join('\n');
-    return 'https://wa.me/5493815847982?text=' + encodeURIComponent(msg);
+  function buildCardWaUrl(fullName) {
+    const label = (fullName || 'vehículo').trim();
+    return 'https://wa.me/5493815847982?text=' + encodeURIComponent(`Hola, vi el ${label} en la web y me interesaría saber más.`);
   }
 
   function card(c, idx) {
@@ -82,41 +61,10 @@
     const km = Number(c.km) > 0 ? nf.format(c.km) + ' km' : '0 km';
     const extra = c.extra ? `<li>${/gnc/i.test(c.extra) ? ICO_GNC : ICO_OK}${esc(c.extra)}</li>` : '';
     const n = Math.min(8, Number(c.nfotos) || (Array.isArray(c.imagenes) ? c.imagenes.length : 0) || 0);
-
-    let cotHtml = '<p class="car__cot-empty">Financiación UVA o Fija · Anticipo desde 50%</p>';
-    let waHref = buildCardWaUrl(c.titulo || '', 0, currency, 'uva', null, 24);
-    if (rawPrice > 0) {
-      const defMod = 'uva', defDown = 50, defPlazo = 24;
-      const q = calcPublicQuote(rawPrice, defDown, defMod, defPlazo);
-      waHref = buildCardWaUrl(c.titulo || '', rawPrice, currency, defMod, q, defPlazo);
-      cotHtml = `<div class="car__cot" data-mod="${defMod}" data-down="${defDown}" data-plazo="${defPlazo}">
-        <div class="car__cot-top">
-          <strong class="car__cot-price">${fmtMoney(rawPrice, currency)}</strong>
-          <span class="car__cot-min">Anticipo mín. 50%</span>
-        </div>
-        <div class="car__cot-row">
-          <div class="car__cot-mods" role="group" aria-label="Modalidad">
-            <button type="button" class="car__cot-mode is-on" data-mod="uva">UVA</button>
-            <button type="button" class="car__cot-mode" data-mod="fijo">FIJO</button>
-          </div>
-          <select class="car__cot-plazo" aria-label="Plazo en cuotas">
-            <option value="12">12 ctas</option>
-            <option value="18">18 ctas</option>
-            <option value="24" selected>24 ctas</option>
-            <option value="36">36 ctas</option>
-            <option value="48">48 ctas</option>
-          </select>
-        </div>
-        <label class="car__cot-slider-lbl">
-          <span>Anticipo <b class="car__cot-pct">${defDown}%</b> (<b class="car__cot-ant">${fmtMoney(q.anticipo, currency)}</b>)</span>
-          <input type="range" class="car__cot-range" min="50" max="90" step="5" value="${defDown}">
-        </label>
-        <div class="car__cot-res">
-          <span>Saldo: <b class="car__cot-saldo">${fmtMoney(q.saldo, currency)}</b></span>
-          <span>Cuota: <b class="car__cot-cuota">${fmtMoney(q.cuota, currency)}</b></span>
-        </div>
-      </div>`;
-    }
+    const priceHtml = rawPrice > 0
+      ? `<div class="car__price">${fmtMoney(rawPrice, currency)}</div>`
+      : '<div class="car__price car__price--mut">Consultar precio</div>';
+    const waHref = buildCardWaUrl(fullName);
 
     return `<article class="car reveal${reservado ? ' car--res' : ''}" data-cat="${esc(c.categoria || 'sedan')}" data-id="${esc(c.id)}" data-name="${esc(fullName)}"${priceAttrs} data-n="${n}">
         <div class="car__img">
@@ -128,8 +76,11 @@
           <small class="car__type">${esc(c.marca)} · ${CAT[c.categoria] || 'Sedán'}</small>
           <h3>${titulo}</h3>
           <ul class="chips"><li>${ICO_CAL}${esc(c.anio)}</li><li>${ICO_KM}${km}</li>${extra}</ul>
-          ${cotHtml}
-          <a class="btn btn--red btn--block btn--wa" target="_blank" rel="noopener" href="${waHref}">Consultar</a>
+          ${priceHtml}
+          <div class="car__actions">
+            <button type="button" class="btn btn--outline btn--cot" data-cot="${esc(c.id)}">Cotizar</button>
+            <a class="btn btn--red btn--wa" target="_blank" rel="noopener" href="${waHref}">Consultar</a>
+          </div>
         </div>
       </article>`;
   }
@@ -208,45 +159,15 @@
     } catch (e) { galCache.delete(id); /* sin galería: queda la portada */ }
   }
 
-  function syncCardQuote(art) {
-    const cot = art.querySelector('.car__cot'); if (!cot) return;
-    const price = Number(art.dataset.value) || 0;
-    if (!(price > 0)) return;
-    const cur = art.dataset.currency || 'ARS';
-    const mod = cot.dataset.mod || 'uva';
-    const down = Number(cot.dataset.down) || 50;
-    const plazo = Number(cot.dataset.plazo) || 24;
-    const q = calcPublicQuote(price, down, mod, plazo);
-    const pctEl = cot.querySelector('.car__cot-pct'); if (pctEl) pctEl.textContent = q.safeDown + '%';
-    const antEl = cot.querySelector('.car__cot-ant'); if (antEl) antEl.textContent = fmtMoney(q.anticipo, cur);
-    const salEl = cot.querySelector('.car__cot-saldo'); if (salEl) salEl.textContent = fmtMoney(q.saldo, cur);
-    const cuoEl = cot.querySelector('.car__cot-cuota'); if (cuoEl) cuoEl.textContent = fmtMoney(q.cuota, cur);
-    const waBtn = art.querySelector('.btn--wa');
-    const title = (art.querySelector('h3') && art.querySelector('h3').textContent) || art.dataset.name || '';
-    if (waBtn) waBtn.href = buildCardWaUrl(title, price, cur, mod, q, plazo);
-  }
   wrap.addEventListener('click', e => {
-    const mBtn = e.target.closest('.car__cot-mode');
-    if (!mBtn) return;
-    const cot = mBtn.closest('.car__cot'), art = mBtn.closest('.car[data-id]');
-    if (!cot || !art) return;
-    cot.dataset.mod = mBtn.dataset.mod || 'uva';
-    cot.querySelectorAll('.car__cot-mode').forEach(b => b.classList.toggle('is-on', b === mBtn));
-    syncCardQuote(art);
-  });
-  wrap.addEventListener('input', e => {
-    if (!e.target.classList.contains('car__cot-range')) return;
-    const cot = e.target.closest('.car__cot'), art = e.target.closest('.car[data-id]');
-    if (!cot || !art) return;
-    cot.dataset.down = Math.max(50, Math.min(90, Number(e.target.value) || 50));
-    syncCardQuote(art);
-  });
-  wrap.addEventListener('change', e => {
-    if (!e.target.classList.contains('car__cot-plazo')) return;
-    const cot = e.target.closest('.car__cot'), art = e.target.closest('.car[data-id]');
-    if (!cot || !art) return;
-    cot.dataset.plazo = Number(e.target.value) || 24;
-    syncCardQuote(art);
+    const cotBtn = e.target.closest('.btn--cot');
+    if (!cotBtn) return;
+    const id = cotBtn.dataset.cot;
+    if (window.SMGPublicCotizador && typeof window.SMGPublicCotizador.selectVehicle === 'function') {
+      window.SMGPublicCotizador.selectVehicle(id);
+    }
+    const sec = document.getElementById('cotizador');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   function render(list) {

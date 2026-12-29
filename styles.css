@@ -321,31 +321,18 @@ h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.2rem}
 .cat-error .btn{display:inline-block;margin:0 .3rem}
 @media(max-width:720px){.car-skel{border-radius:14px}.car-skel__img{aspect-ratio:1/1}.car-skel__body{padding:.8rem}}
 
-/* ===== Minicotizador en tarjeta del catálogo ===== */
-.car__cot-empty{margin:0;font-size:.76rem;color:var(--muted);font-weight:500;line-height:1.3}
-.car__cot{background:var(--grey);border:1px solid #e4e4e8;border-radius:12px;padding:.75rem .8rem;display:flex;flex-direction:column;gap:.55rem}
-.car__cot-top{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem;flex-wrap:wrap}
-.car__cot-price{font-size:1.02rem;font-weight:900;color:var(--ink)}
-.car__cot-min{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--red)}
-.car__cot-row{display:flex;gap:.45rem;align-items:center}
-.car__cot-mods{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#e5e5ea;padding:2px;border-radius:8px;flex:1}
-.car__cot-mode{border:0;background:transparent;padding:.34rem .4rem;border-radius:6px;font:700 .72rem 'Satoshi',sans-serif;color:var(--muted);cursor:pointer;transition:.15s}
-.car__cot-mode.is-on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
-.car__cot-plazo{border:1px solid #d4d4dc;background:#fff;border-radius:8px;padding:.34rem .45rem;font:700 .72rem 'Satoshi',sans-serif;color:var(--ink);outline:none;cursor:pointer}
-.car__cot-slider-lbl{display:flex;flex-direction:column;gap:.25rem;font-size:.72rem;color:var(--muted)}
-.car__cot-slider-lbl b{color:var(--ink)}
-.car__cot-range{width:100%;accent-color:var(--red);cursor:pointer;margin:0}
-.car__cot-res{display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;border-top:1px solid #dedee4;padding-top:.45rem;font-size:.74rem;color:var(--muted)}
-.car__cot-res b{color:var(--ink);font-weight:800}
+/* ===== Precio y acciones limpias en tarjeta del catálogo ===== */
+.car__price{font-size:1.18rem;font-weight:900;color:var(--ink);letter-spacing:-.01em;margin-top:.1rem}
+.car__price--mut{font-size:.86rem;font-weight:700;color:var(--muted)}
+.car__actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.car__actions .btn{margin-top:0;padding:.82rem .5rem;font-size:.8rem;border-radius:12px;width:100%}
+.car__actions .btn--outline{border:2px solid var(--black);color:var(--black);background:transparent}
+.car__actions .btn--outline:hover{background:var(--black);color:#fff}
 @media(max-width:720px){
-  .car__cot-empty{font-size:.64rem}
-  .car__cot{padding:.5rem .55rem;gap:.4rem;border-radius:10px}
-  .car__cot-price{font-size:.82rem}
-  .car__cot-min{font-size:.58rem}
-  .car__cot-row{flex-direction:column;align-items:stretch;gap:.35rem}
-  .car__cot-mode,.car__cot-plazo{font-size:.64rem;padding:.28rem .3rem}
-  .car__cot-slider-lbl{font-size:.62rem}
-  .car__cot-res{flex-direction:column;gap:.15rem;font-size:.64rem;padding-top:.35rem}
+  .car__price{font-size:.94rem}
+  .car__price--mut{font-size:.74rem}
+  .car__actions{grid-template-columns:1fr;gap:.4rem}
+  .car__actions .btn{padding:.65rem .4rem;font-size:.74rem;border-radius:10px}
 }
 
 /* ===== Barra/Sección compacta de cotizador público (debajo del catálogo) ===== */
