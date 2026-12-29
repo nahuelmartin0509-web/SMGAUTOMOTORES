@@ -378,7 +378,9 @@ h2{font-size:clamp(1.8rem,3.4vw,2.6rem);margin-bottom:1.2rem}
 .pub-cot__bd-item--hi{border-top:1px solid #282830;padding-top:.4rem;margin-top:.1rem;font-size:.88rem;color:#fff}
 .pub-cot__bd-item--hi b{color:#ff5a62;font-weight:900;font-size:.98rem}
 .pub-cot__bd-empty{font-size:.82rem;color:#c9c9cf}
-.pub-cot__summary .btn{border-radius:12px;padding:.95rem 1rem}
+.pub-cot__summary .btn{border-radius:12px;padding:.95rem 1rem;white-space:normal;line-height:1.25}
+.btn--wa-green{background:#16A34A;color:#fff;border-color:transparent;font-weight:700}
+.btn--wa-green:hover{background:#15803D;color:#fff}
 @media(max-width:900px){.pub-cot__grid{grid-template-columns:1fr}}
 @media(max-width:600px){
   .pub-cot{padding:0 0 3rem}
